@@ -44,9 +44,11 @@ export function Topbar({
       />
 
       <Separator orientation="vertical" className="mx-1 !h-5 hidden md:block" />
-      <Breadcrumbs />
+      <div className="min-w-0 flex-1 overflow-hidden">
+        <Breadcrumbs />
+      </div>
 
-      <div className="ml-auto flex items-center gap-1.5">
+      <div className="flex shrink-0 items-center gap-1.5">
         <CommandPalette permissions={permissions} />
         <QuickCreate permissions={permissions} />
         <NotificationsMenu

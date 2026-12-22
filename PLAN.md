@@ -417,3 +417,19 @@ Where the spec was silent, Ledgerly follows QuickBooks / Zoho Books / Xero conve
 - **D14 — Happy-eyeballs timeout raised to 2s** in `src/lib/db.ts`. Node allows 250ms per
   address; from a distant dev machine the TCP handshake to us-east-2 (~230–280ms) exceeds
   it and connects fail with `ETIMEDOUT` though the DB is reachable.
+- **D15 — Base currency locks at the first posted journal line** (QuickBooks/Xero behave
+  the same). Every stored balance is in base currency; changing it later would silently
+  re-denominate the books.
+- **D16 — Invitations are written by our own team service**, not Better Auth's org
+  endpoints, so they share the role rules (`assignableRoles`), the audit log and the
+  "at least one owner" guard with role changes and removals. `/accept-invitation/[id]`
+  requires the signed-in email to match the invited one.
+- **D17 — One period lock date ("lock books through")**, as in Xero/Zoho. Unlocking clears
+  the lock; the history stays in the audit log. Closing a fiscal year is a separate,
+  reversible status that posting also respects.
+- **D18 — Full data export is one Excel workbook, a sheet per table**, scoped to the
+  active company and capped at `EXPORT_LIMIT` rows per sheet. Credentials and sessions are
+  never exported. List pages export CSV/XLSX through `/api/export/[entity]` with the same
+  filters the table shows; every export is audited.
+- **D19 — Lookups (units, payment terms, categories) are hard-deleted only when unused**;
+  anything referenced is refused with a message naming why.

@@ -104,6 +104,18 @@ export async function requireTenantPage(): Promise<TenantContext> {
   return ctx;
 }
 
+/** For pages a role may not open: sends them to an explanation, not an error. */
+export async function requirePagePermission(
+  module: Module,
+  action: Action = "view",
+): Promise<TenantContext> {
+  const ctx = await requireTenantPage();
+  if (!can(ctx.permissions, module, action)) {
+    redirect(`/forbidden?module=${module}&action=${action}`);
+  }
+  return ctx;
+}
+
 /** For server actions and route handlers: throws typed errors. */
 export async function requireTenant(): Promise<TenantContext> {
   const ctx = await getTenant();

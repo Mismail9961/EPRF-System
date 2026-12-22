@@ -86,7 +86,7 @@ export function CommandPalette({ permissions }: { permissions: string[] }) {
         onClick={() => setOpen(true)}
         className={cn(
           "text-muted-foreground relative h-9 w-9 justify-start px-0 font-normal",
-          "md:w-56 md:px-3 lg:w-72",
+          "md:w-40 md:px-3 xl:w-56 2xl:w-72",
         )}
         aria-label="Search Ledgerly"
       >

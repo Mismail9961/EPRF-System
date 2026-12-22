@@ -102,3 +102,8 @@ export async function sendEmail(message: EmailMessage): Promise<void> {
     throw new Error(`Email delivery failed: ${error.message}`);
   }
 }
+
+/** For Settings → Email: whether delivery is live, and from which address. */
+export function emailStatus(): { configured: boolean; from: string } {
+  return { configured: !!resend, from };
+}
