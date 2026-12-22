@@ -45,7 +45,7 @@ export default function AuthLayout({
         </main>
 
         <footer className="text-muted-foreground text-xs">
-          © {new Date().getFullYear()} Ledgerly. Cloud accounting &amp; ERP.
+          © {new Date().getFullYear()} Ledgerly
         </footer>
       </div>
 
@@ -70,11 +70,8 @@ export default function AuthLayout({
         />
 
         <div className="relative max-w-xl">
-          <p className="text-primary-foreground/70 text-xs font-semibold tracking-[0.18em] uppercase">
-            Cloud accounting &amp; ERP
-          </p>
-          <h2 className="mt-4 text-[2.125rem] leading-[1.15] font-semibold tracking-tight text-balance">
-            Run the whole business on one set of books.
+          <h2 className="font-display text-[2.375rem] leading-[1.08] font-semibold tracking-[-0.03em] text-balance">
+            One ledger for the whole business.
           </h2>
           <p className="text-primary-foreground/80 mt-4 text-[0.9375rem] leading-relaxed">
             Sales, purchasing, inventory, banking and payroll — all posting to the

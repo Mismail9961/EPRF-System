@@ -1,15 +1,21 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { ArrowRight } from "lucide-react";
 
-import { Logo } from "@/components/brand/logo";
-import { Button } from "@/components/ui/button";
+import { Closing, SiteFooter } from "@/components/marketing/closing";
+import { Faq } from "@/components/marketing/faq";
+import { Hero } from "@/components/marketing/hero";
+import { LocalFit } from "@/components/marketing/local-fit";
+import { Modules } from "@/components/marketing/modules";
+import { Reports } from "@/components/marketing/reports";
+import { SiteHeader } from "@/components/marketing/site-header";
+import { Workflow } from "@/components/marketing/workflow";
 import { auth } from "@/server/auth";
 
 export const metadata: Metadata = {
-  title: "Ledgerly — Cloud Accounting & ERP",
+  title: { absolute: "Ledgerly" },
+  description:
+    "Quotations, invoices, bills, stock and payroll, all posted to one double-entry ledger that always balances.",
 };
 
 export default async function LandingPage() {
@@ -18,49 +24,23 @@ export default async function LandingPage() {
 
   return (
     <div className="flex min-h-svh flex-col">
-      <header className="flex items-center justify-between px-5 py-5 sm:px-10">
-        <Logo />
-        <div className="flex items-center gap-2">
-          <Button asChild variant="ghost" size="sm">
-            <Link href="/login">Sign in</Link>
-          </Button>
-          <Button asChild size="sm">
-            <Link href="/signup">Get started</Link>
-          </Button>
-        </div>
-      </header>
-
-      <main className="flex flex-1 items-center px-5 py-16 sm:px-10">
-        <div className="mx-auto max-w-3xl text-center">
-          <p className="text-primary text-xs font-semibold tracking-[0.18em] uppercase">
-            Cloud accounting &amp; ERP
-          </p>
-          <h1 className="mt-5 text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
-            Run the whole business on one set of books.
-          </h1>
-          <p className="text-muted-foreground mx-auto mt-5 max-w-2xl text-base leading-relaxed text-pretty sm:text-lg">
-            Quotations through to payment, purchasing, inventory, banking and
-            payroll — all posting to a single double-entry ledger, so your Trial
-            Balance always balances and every report traces back to its source
-            document.
-          </p>
-          <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <Button asChild size="lg">
-              <Link href="/signup">
-                Create your company
-                <ArrowRight className="size-4" aria-hidden="true" />
-              </Link>
-            </Button>
-            <Button asChild size="lg" variant="outline">
-              <Link href="/login">Sign in to Ledgerly</Link>
-            </Button>
-          </div>
-        </div>
+      <a
+        href="#main"
+        className="bg-primary text-primary-foreground sr-only z-50 rounded-md px-4 py-2 focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+      >
+        Skip to content
+      </a>
+      <SiteHeader />
+      <main id="main" className="flex-1">
+        <Hero />
+        <Modules />
+        <Workflow />
+        <Reports />
+        <LocalFit />
+        <Faq />
+        <Closing />
       </main>
-
-      <footer className="text-muted-foreground px-5 py-6 text-center text-xs sm:px-10">
-        © {new Date().getFullYear()} Ledgerly.
-      </footer>
+      <SiteFooter />
     </div>
   );
 }
