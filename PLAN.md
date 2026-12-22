@@ -445,3 +445,18 @@ Where the spec was silent, Ledgerly follows QuickBooks / Zoho Books / Xero conve
   A posting is many small queries in one transaction; at ~250ms per round trip from a
   distant client the 5s Prisma default fails mid-post. In production the function runs
   next to the database and posts finish in well under a second.
+- **D22 — Tax Center reads tax from tagged ledger lines.** Every posting tags its tax
+  lines with the rate (`JournalLine.taxRateId`). Output tax for a window is the net credit
+  on the rate's collected account, input tax the net debit on its paid account. The
+  taxable amount shown beside each rate is worked back (tax ÷ rate) rather than summed
+  from document totals, so the report never disagrees with the ledger. Returns move
+  Open → Filed (totals frozen) → Paid; the payment itself is a bank payment to the tax
+  account. A rate's percentage is locked once it has been charged on a posting. Tax
+  groups are not offered: documents carry one rate per line, as in QuickBooks Online,
+  and a compound rate covers tax-on-tax.
+- **D23 — Opening stock is entered on the new-item form** per warehouse, posting
+  Dr Inventory / Cr Opening Balance Equity at the costed value. After that, stock changes
+  only through documents and adjustments, so the item form never edits quantities.
+  `services/inventory.ts#recordMovement` is the only writer of StockLevel and
+  StockMovement; it locks the item row (`FOR UPDATE`) so concurrent postings cannot read
+  the same average.

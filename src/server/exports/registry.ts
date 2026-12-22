@@ -1,6 +1,7 @@
 import "server-only";
 
 import { auditLogExporter } from "./audit-log";
+import { itemsExporter } from "./items";
 import { journalsExporter } from "./journals";
 import { customersExporter, suppliersExporter } from "./parties";
 import type { Exporter } from "./types";
@@ -11,4 +12,5 @@ export const exporters: Record<string, Exporter> = {
   journals: journalsExporter,
   customers: customersExporter,
   suppliers: suppliersExporter,
+  items: itemsExporter,
 };
