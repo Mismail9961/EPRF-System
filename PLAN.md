@@ -452,11 +452,39 @@ Where the spec was silent, Ledgerly follows QuickBooks / Zoho Books / Xero conve
   from document totals, so the report never disagrees with the ledger. Returns move
   Open → Filed (totals frozen) → Paid; the payment itself is a bank payment to the tax
   account. A rate's percentage is locked once it has been charged on a posting. Tax
-  groups are not offered: documents carry one rate per line, as in QuickBooks Online,
-  and a compound rate covers tax-on-tax.
+  groups are not offered: documents carry one rate per line, as in QuickBooks Online.
+  The compound flag is stored for later tax groups and has no effect on a single-rate
+  line; tax-on-tax is not supported yet.
 - **D23 — Opening stock is entered on the new-item form** per warehouse, posting
   Dr Inventory / Cr Opening Balance Equity at the costed value. After that, stock changes
   only through documents and adjustments, so the item form never edits quantities.
   `services/inventory.ts#recordMovement` is the only writer of StockLevel and
   StockMovement; it locks the item row (`FOR UPDATE`) so concurrent postings cannot read
   the same average.
+- **D24 — One document engine, configured per type.** `lib/documents/config.ts` says
+  for each type whether it posts, moves stock, is a receivable or a credit, and which
+  types it converts into. Conversions write `DocumentLink` rows per line; the source's
+  `qtyDelivered` / `qtyInvoiced` / `qtyReturned` counters and its status are rebuilt from
+  live links (`links.ts#recomputeSource`) rather than incremented, so a void or a deleted
+  draft can never leave a counter wrong. Quantities are re-checked against fresh
+  remaining quantities at approval.
+- **D25 — Posted documents are not edited.** Drafts can be edited or deleted; once
+  approved a document can only be voided (reversing journal plus reversed stock
+  movements), as in Xero. A void is refused while payments, credits or documents made
+  from it exist. Quotations and sale orders never post, so they are cancelled instead.
+  Numbers are claimed when the draft is created, so a deleted draft leaves a gap, which
+  QuickBooks also allows.
+- **D26 — Who moves stock on a sale.** A delivery note issues stock (Dr COGS /
+  Cr Inventory) and the invoice made from it moves none. An invoice made straight from a
+  sale order issues only what the order has not already delivered; any other invoice
+  issues its stock lines. A return delivery note brings stock back at the cost it left
+  at. This mirrors Zoho's "invoice or package first" choice without a setting.
+- **D27 — Advances and refunds.** An advance invoice carries no tax and posts Dr AR /
+  Cr Customer Advances; applying it to an invoice posts Dr Customer Advances / Cr AR. A
+  refund invoice (credit note) posts Dr Sales Returns, Dr Output Tax / Cr AR; applying it
+  to an invoice needs no journal, because both already sit in AR for the same customer,
+  so only the settled amounts move. Removing an application reverses its journal.
+- **D28 — Statements and PDFs are rendered on the server** with @react-pdf from the
+  ledger (statement) and the stored document (invoice), in the company's brand colour.
+  Email attaches the same PDF; without a Resend key the message is printed to the server
+  log.

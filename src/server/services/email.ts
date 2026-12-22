@@ -14,6 +14,7 @@ const resend = apiKey ? new Resend(apiKey) : null;
 
 export interface EmailMessage {
   to: string | string[];
+  cc?: string[];
   subject: string;
   heading: string;
   body: string;
@@ -74,10 +75,12 @@ export async function sendEmail(message: EmailMessage): Promise<void> {
         " EMAIL (RESEND_API_KEY not set — printed, not sent)",
         "──────────────────────────────────────────────────────────",
         ` To:      ${recipients}`,
+        message.cc?.length ? ` Cc:      ${message.cc.join(", ")}` : "",
         ` Subject: ${message.subject}`,
         ` ${message.heading}`,
         ` ${message.body}`,
         message.actionUrl ? ` Link:    ${message.actionUrl}` : "",
+        message.attachments?.length ? ` Attached: ${message.attachments.map((a) => `${a.filename} (${a.content.length} bytes)`).join(", ")}` : "",
         "──────────────────────────────────────────────────────────",
         "",
       ]
@@ -90,6 +93,7 @@ export async function sendEmail(message: EmailMessage): Promise<void> {
   const { error } = await resend.emails.send({
     from,
     to: Array.isArray(message.to) ? message.to : [message.to],
+    ...(message.cc?.length ? { cc: message.cc } : {}),
     subject: message.subject,
     html: renderEmailHtml(message),
     attachments: message.attachments?.map((a) => ({

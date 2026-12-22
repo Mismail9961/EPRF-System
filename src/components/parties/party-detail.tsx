@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Pencil } from "lucide-react";
+import { FileDown, Pencil, Plus } from "lucide-react";
 
 import { DateRangeForm } from "@/components/common/date-range-form";
 import { DetailList, Panel, Stat } from "@/components/common/display";
@@ -62,6 +62,9 @@ export async function PartyDetailPage({
               <Button asChild variant="outline">
                 <Link href={`${kind === "CUSTOMER" ? "/suppliers" : "/customers"}/${id}`}>View as {kind === "CUSTOMER" ? "supplier" : "customer"}</Link>
               </Button>
+            ) : null}
+            {kind === "CUSTOMER" && party.isActive && can(ctx.permissions, "sales", "create") ? (
+              <Button asChild variant="outline"><Link href={`/sales/invoice/new?party=${id}`}><Plus className="size-4" aria-hidden="true" />New invoice</Link></Button>
             ) : null}
             {canEdit ? <Button asChild><Link href={`${base}/edit`}><Pencil className="size-4" aria-hidden="true" />Edit</Link></Button> : null}
           </>
@@ -198,7 +201,18 @@ async function Statement({
   const decLabel = kind === "CUSTOMER" ? "Received" : "Paid";
 
   return (
-    <Panel title={`Statement of account, ${f.date(from)} to ${f.date(to)}`} actions={<DateRangeForm action={base} from={from} to={to} hidden={{ tab: "statement" }} />} bodyClassName="p-0">
+    <Panel
+      title={`Statement of account, ${f.date(from)} to ${f.date(to)}`}
+      actions={
+        <div className="flex flex-wrap items-end gap-2">
+          <DateRangeForm action={base} from={from} to={to} hidden={{ tab: "statement" }} />
+          <Button asChild variant="outline">
+            <a href={`/api/pdf/statement/${id}?from=${from}&to=${to}`} target="_blank" rel="noopener noreferrer"><FileDown className="size-4" aria-hidden="true" />PDF</a>
+          </Button>
+        </div>
+      }
+      bodyClassName="p-0"
+    >
       <div className="grid gap-4 border-b p-5 sm:grid-cols-4">
         <Stat label="Brought forward" value={f.money(st.opening)} />
         <Stat label={incLabel} value={f.money(st.charges)} />
