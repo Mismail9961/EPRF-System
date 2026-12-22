@@ -4,7 +4,8 @@ import { createAuthClient } from "better-auth/react";
 import { organizationClient } from "better-auth/client/plugins";
 
 export const authClient = createAuthClient({
-  baseURL: process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
+  // Unset → same-origin "/api/auth", which is right on every deployment.
+  baseURL: process.env.NEXT_PUBLIC_APP_URL || undefined,
   plugins: [organizationClient()],
 });
 

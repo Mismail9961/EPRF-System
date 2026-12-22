@@ -9,7 +9,13 @@ import { db } from "@/lib/db";
 import { sendEmail } from "@/server/services/email";
 import { provisionOrganization } from "@/server/services/provision";
 
-const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+// Canonical public URL. On Vercel, fall back to the project's production
+// domain (a system env var) so a deploy works without NEXT_PUBLIC_APP_URL.
+const appUrl =
+  process.env.NEXT_PUBLIC_APP_URL ??
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : "http://localhost:3000");
 
 export const auth = betterAuth({
   appName: "Ledgerly",

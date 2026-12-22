@@ -77,7 +77,7 @@
     "vitest": "^5.1.2"
   },
   "engines": {
-    "node": ">=20.9.0"
+    "node": ">=20.9.0 <25"
   },
   "allowScripts": {
     "prisma@7.10.1": true,
