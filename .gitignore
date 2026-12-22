@@ -21,3 +21,4 @@ next-env.d.ts
 
 # Prisma 7 generates TypeScript client sources; `npm run build` regenerates them.
 /src/generated/
+.neon

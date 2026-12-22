@@ -409,3 +409,11 @@ Where the spec was silent, Ledgerly follows QuickBooks / Zoho Books / Xero conve
   tax rates `Decimal(9,4)`.** All arithmetic in decimal.js.
 - **D12 — Base currency PKR**, foreign-currency documents store `exchangeRate` and post to
   the ledger in base currency.
+- **D13 — Neon wiring.** Project `fancy-sun-32822845`, branch `production`, linked by
+  `neon init` (`.neon`, `neon.ts`; Postgres only). `neon deploy` / `neon env pull` write
+  `DATABASE_URL` (pooled, app runtime) and `DATABASE_URL_UNPOOLED` (direct, Prisma Migrate)
+  into `.env.local`; app-only secrets live in the same file and survive a re-pull. Driver
+  stays node-postgres via `@prisma/adapter-pg`, with `attachDatabasePool` for Vercel Fluid.
+- **D14 — Happy-eyeballs timeout raised to 2s** in `src/lib/db.ts`. Node allows 250ms per
+  address; from a distant dev machine the TCP handshake to us-east-2 (~230–280ms) exceeds
+  it and connects fail with `ETIMEDOUT` though the DB is reachable.
