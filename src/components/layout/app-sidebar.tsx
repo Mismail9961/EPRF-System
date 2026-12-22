@@ -30,6 +30,7 @@ import {
 import {
   NAVIGATION,
   SETTINGS_ENTRY,
+  activeItemHref,
   isActivePath,
 } from "@/lib/navigation";
 import type { NavEntry } from "@/lib/navigation";
@@ -111,9 +112,8 @@ export function AppSidebar({ permissions, organizationName }: SidebarProps) {
                   );
                 }
 
-                const groupActive = entry.items.some((item) =>
-                  isActivePath(pathname, item.href),
-                );
+                const activeHref = activeItemHref(pathname, entry.items);
+                const groupActive = activeHref !== null;
 
                 return (
                   <Collapsible
@@ -142,11 +142,7 @@ export function AppSidebar({ permissions, organizationName }: SidebarProps) {
                             <SidebarMenuSubItem key={item.href}>
                               <SidebarMenuSubButton
                                 asChild
-                                isActive={
-                                  pathname === item.href ||
-                                  (item.href !== entry.href &&
-                                    isActivePath(pathname, item.href))
-                                }
+                                isActive={item.href === activeHref}
                               >
                                 <Link href={item.href} onClick={closeOnMobile}>
                                   <span>{item.title}</span>

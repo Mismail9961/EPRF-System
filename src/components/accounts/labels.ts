@@ -1,0 +1,30 @@
+export const TYPE_LABELS: Record<string, string> = {
+  ASSET: "Asset",
+  LIABILITY: "Liability",
+  EQUITY: "Equity",
+  INCOME: "Income",
+  EXPENSE: "Expense",
+};
+
+export const SUBTYPE_LABELS: Record<string, string> = {
+  CURRENT_ASSET: "Current asset",
+  BANK: "Bank",
+  CASH: "Cash",
+  ACCOUNTS_RECEIVABLE: "Accounts receivable",
+  INVENTORY: "Inventory",
+  FIXED_ASSET: "Fixed asset",
+  OTHER_ASSET: "Other asset",
+  CURRENT_LIABILITY: "Current liability",
+  ACCOUNTS_PAYABLE: "Accounts payable",
+  TAX_LIABILITY: "Tax liability",
+  LONG_TERM_LIABILITY: "Long-term liability",
+  OTHER_LIABILITY: "Other liability",
+  EQUITY: "Equity",
+  RETAINED_EARNINGS: "Retained earnings",
+  SALES: "Sales",
+  OTHER_INCOME: "Other income",
+  COST_OF_GOODS_SOLD: "Cost of goods sold",
+  OPERATING_EXPENSE: "Operating expense",
+  PAYROLL_EXPENSE: "Payroll expense",
+  OTHER_EXPENSE: "Other expense",
+};

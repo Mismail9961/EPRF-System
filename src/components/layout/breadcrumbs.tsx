@@ -27,17 +27,17 @@ export function Breadcrumbs() {
 
   return (
     <Breadcrumb className="hidden md:block">
-      <BreadcrumbList>
+      <BreadcrumbList className="flex-nowrap">
         {trail.map((crumb, index) => {
           const isLast = index === trail.length - 1;
           return (
             <Fragment key={`${crumb.title}-${index}`}>
-              <BreadcrumbItem>
+              <BreadcrumbItem className={isLast ? "min-w-0" : "shrink-0"}>
                 {isLast || !crumb.href ? (
-                  <BreadcrumbPage>{crumb.title}</BreadcrumbPage>
+                  <BreadcrumbPage className="block truncate">{crumb.title}</BreadcrumbPage>
                 ) : (
                   <BreadcrumbLink asChild>
-                    <Link href={crumb.href}>{crumb.title}</Link>
+                    <Link href={crumb.href} className="whitespace-nowrap">{crumb.title}</Link>
                   </BreadcrumbLink>
                 )}
               </BreadcrumbItem>

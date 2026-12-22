@@ -166,6 +166,7 @@ export const NAVIGATION: readonly NavEntry[] = [
     items: [
       { title: "Accounts", href: "/accounts", module: "accounts", keywords: ["coa", "ledger account", "tree"] },
       { title: "Journal Entries", href: "/accounts/journals", module: "accounts", keywords: ["jv", "manual entry", "double entry"] },
+      { title: "Opening Balances", href: "/accounts/opening-balances", module: "accounts", action: "approve", keywords: ["conversion", "brought forward", "migration"] },
     ],
   },
   {
@@ -293,6 +294,15 @@ export function isActivePath(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+/** The most specific item matching the path: /accounts/journals/x → Journal Entries, not Accounts. */
+export function activeItemHref(pathname: string, items: readonly { href: string }[]): string | null {
+  let best: string | null = null;
+  for (const item of items) {
+    if (isActivePath(pathname, item.href) && (!best || item.href.length > best.length)) best = item.href;
+  }
+  return best;
+}
+
 export interface Crumb {
   title: string;
   href?: string;
@@ -315,8 +325,9 @@ export function breadcrumbsFor(pathname: string): Crumb[] {
       continue;
     }
 
+    const activeHref = activeItemHref(pathname, entry.items);
     for (const item of entry.items) {
-      if (isActivePath(pathname, item.href)) {
+      if (item.href === activeHref) {
         const crumbs: Crumb[] = [{ title: entry.title, href: entry.href }];
         crumbs.push(
           pathname === item.href

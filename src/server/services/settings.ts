@@ -238,3 +238,17 @@ export async function hasPostedTransactions(ctx: TenantContext): Promise<boolean
   const line = await db.journalLine.findFirst({ where: scope(ctx), select: { id: true } });
   return !!line;
 }
+
+/** The fiscal year containing `date` (default today), or a calendar year if none is set up. */
+export async function fiscalYearFor(ctx: TenantContext, date = new Date()) {
+  const day = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  const fy = await db.fiscalYear.findFirst({
+    where: { ...scope(ctx), startDate: { lte: day }, endDate: { gte: day } },
+    select: { name: true, startDate: true, endDate: true },
+  });
+  return fy ?? {
+    name: String(day.getUTCFullYear()),
+    startDate: new Date(Date.UTC(day.getUTCFullYear(), 0, 1)),
+    endDate: new Date(Date.UTC(day.getUTCFullYear(), 11, 31)),
+  };
+}

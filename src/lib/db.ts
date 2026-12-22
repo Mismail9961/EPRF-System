@@ -49,6 +49,10 @@ function createClient(): PrismaClient {
 
   return new PrismaClient({
     adapter: new PrismaPg(pool),
+    // Posting a document runs one interactive transaction of many small
+    // queries (lock check, numbering, lines, stock, audit). Prisma's 5s default
+    // is too tight when the database is a few hundred ms away (PLAN.md D21).
+    transactionOptions: { maxWait: 10_000, timeout: 30_000 },
     log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
   });
 }

@@ -433,3 +433,15 @@ Where the spec was silent, Ledgerly follows QuickBooks / Zoho Books / Xero conve
   filters the table shows; every export is audited.
 - **D19 — Lookups (units, payment terms, categories) are hard-deleted only when unused**;
   anything referenced is refused with a message naming why.
+- **D20 — Customer/supplier opening balances are open items.** Like QuickBooks, a party's
+  opening balance creates an approved invoice (customer) or bill (supplier) numbered
+  `OB-<code>`, posting Dr AR / Cr Opening Balance Equity (or Dr OBE / Cr AP) with the party
+  on the control-account line. Payments allocate to it and aging ages it like any other
+  document. Changing it voids the old item with a reversing entry and posts a new one;
+  once payments are applied it is locked. Account-level opening balances
+  (`/accounts/opening-balances`) exclude AR, AP, Inventory and OBE for the same reason —
+  those come from parties and items — and the difference goes to OBE.
+- **D21 — Interactive transactions allow 30s** (`transactionOptions` in `src/lib/db.ts`).
+  A posting is many small queries in one transaction; at ~250ms per round trip from a
+  distant client the 5s Prisma default fails mid-post. In production the function runs
+  next to the database and posts finish in well under a second.
