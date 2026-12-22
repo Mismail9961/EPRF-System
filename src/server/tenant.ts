@@ -1,0 +1,168 @@
+import "server-only";
+
+import { cache } from "react";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+
+import { db } from "@/lib/db";
+import { ForbiddenError, UnauthorizedError } from "@/lib/errors";
+import {
+  type Action,
+  type Module,
+  type Role,
+  can,
+  parseRole,
+  resolvePermissions,
+} from "@/lib/permissions";
+import { auth } from "@/server/auth";
+
+/**
+ * THE tenant chokepoint (PLAN.md §4).
+ *
+ * Every business query in Ledgerly resolves its organization here and spreads
+ * `scope(ctx)` into the Prisma `where`. Nothing outside `src/server/**` may
+ * import `@/lib/db`, so a query cannot skip this.
+ */
+export interface TenantContext {
+  userId: string;
+  userName: string;
+  userEmail: string;
+  emailVerified: boolean;
+  memberId: string;
+  organizationId: string;
+  organizationName: string;
+  organizationSlug: string;
+  baseCurrency: string;
+  timezone: string;
+  dateFormat: string;
+  decimalPlaces: number;
+  role: Role;
+  permissions: ReadonlySet<string>;
+}
+
+/** Resolves the signed-in user and their active organization. Null when absent. */
+export const getTenant = cache(async (): Promise<TenantContext | null> => {
+  const requestHeaders = await headers();
+  const session = await auth.api.getSession({ headers: requestHeaders });
+  if (!session?.user) return null;
+
+  const activeOrganizationId = session.session.activeOrganizationId ?? null;
+
+  // Fall back to the user's first membership so a fresh session still lands
+  // somewhere sensible; the org switcher sets the active org properly.
+  const member = await db.member.findFirst({
+    where: activeOrganizationId
+      ? { userId: session.user.id, organizationId: activeOrganizationId }
+      : { userId: session.user.id },
+    orderBy: { createdAt: "asc" },
+    include: {
+      organization: {
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          baseCurrency: true,
+          timezone: true,
+          dateFormat: true,
+          decimalPlaces: true,
+        },
+      },
+      permissions: { select: { module: true, action: true, allowed: true } },
+    },
+  });
+
+  if (!member) return null;
+
+  const role = parseRole(member.role);
+
+  return {
+    userId: session.user.id,
+    userName: session.user.name,
+    userEmail: session.user.email,
+    emailVerified: session.user.emailVerified,
+    memberId: member.id,
+    organizationId: member.organization.id,
+    organizationName: member.organization.name,
+    organizationSlug: member.organization.slug,
+    baseCurrency: member.organization.baseCurrency,
+    timezone: member.organization.timezone,
+    dateFormat: member.organization.dateFormat,
+    decimalPlaces: member.organization.decimalPlaces,
+    role,
+    permissions: resolvePermissions(role, member.permissions),
+  };
+});
+
+/** For Server Components: redirects instead of throwing. */
+export async function requireTenantPage(): Promise<TenantContext> {
+  const requestHeaders = await headers();
+  const session = await auth.api.getSession({ headers: requestHeaders });
+  if (!session?.user) redirect("/login");
+
+  const ctx = await getTenant();
+  if (!ctx) redirect("/onboarding");
+  return ctx;
+}
+
+/** For server actions and route handlers: throws typed errors. */
+export async function requireTenant(): Promise<TenantContext> {
+  const ctx = await getTenant();
+  if (!ctx) throw new UnauthorizedError();
+  return ctx;
+}
+
+/** Guard every mutation with this. */
+export async function requirePermission(
+  module: Module,
+  action: Action,
+): Promise<TenantContext> {
+  const ctx = await requireTenant();
+  if (!can(ctx.permissions, module, action)) {
+    throw new ForbiddenError(
+      `Your role (${ctx.role}) cannot ${action} in ${module}.`,
+    );
+  }
+  return ctx;
+}
+
+/** The only correct way to filter a business table. */
+export function scope(ctx: TenantContext): { organizationId: string } {
+  return { organizationId: ctx.organizationId };
+}
+
+/** Same, for a nested relation filter. */
+export function scopeOf(organizationId: string): { organizationId: string } {
+  return { organizationId };
+}
+
+export function hasPermission(
+  ctx: TenantContext,
+  module: Module,
+  action: Action,
+): boolean {
+  return can(ctx.permissions, module, action);
+}
+
+/** Every organization the signed-in user belongs to, for the company switcher. */
+export const listUserOrganizations = cache(async () => {
+  const requestHeaders = await headers();
+  const session = await auth.api.getSession({ headers: requestHeaders });
+  if (!session?.user) return [];
+
+  const members = await db.member.findMany({
+    where: { userId: session.user.id },
+    orderBy: { createdAt: "asc" },
+    select: {
+      role: true,
+      organization: { select: { id: true, name: true, slug: true, logo: true } },
+    },
+  });
+
+  return members.map((m) => ({
+    id: m.organization.id,
+    name: m.organization.name,
+    slug: m.organization.slug,
+    logo: m.organization.logo,
+    role: parseRole(m.role),
+  }));
+});

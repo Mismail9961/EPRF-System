@@ -1,0 +1,66 @@
+// ---------------------------------------------------------------------------
+// Parties — customers and suppliers share one table (PLAN.md D2).
+// ---------------------------------------------------------------------------
+
+enum PartyType {
+  CUSTOMER
+  SUPPLIER
+  BOTH
+}
+
+model Party {
+  id                  String    @id @default(cuid())
+  organizationId      String
+  type                PartyType
+  code                String
+  name                String
+  displayName         String?
+  email               String?
+  phone               String?
+  mobile              String?
+  website             String?
+  ntn                 String?
+  strn                String?
+  billingAddress      Json      @default("{}")
+  shippingAddress     Json      @default("{}")
+  paymentTermId       String?
+  creditLimit         Decimal?  @db.Decimal(18, 4)
+  currency            String?
+  openingBalance      Decimal   @default(0) @db.Decimal(18, 4)
+  openingBalanceDate  DateTime? @db.Date
+  notes               String?
+  isActive            Boolean   @default(true)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  paymentTerm  PaymentTerm? @relation(fields: [paymentTermId], references: [id], onDelete: SetNull)
+
+  documents    Document[]
+  payments     Payment[]
+  journalLines JournalLine[]
+  cheques      Cheque[]
+  expenses     Expense[]
+  jobs         Job[]
+
+  @@unique([organizationId, code])
+  @@index([organizationId, type, isActive])
+  @@index([organizationId, name])
+  @@map("party")
+}
+
+model PaymentTerm {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  days           Int
+  isDefault      Boolean  @default(false)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  parties      Party[]
+
+  @@unique([organizationId, name])
+  @@map("payment_term")
+}

@@ -1,0 +1,13 @@
+// Ledgerly — datasource & generator.
+// The schema is split across this folder; see PLAN.md §3.
+// Prisma 7 keeps connection URLs out of the schema: they live in
+// prisma.config.ts (migrations) and in the driver adapter (runtime).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}

@@ -1,0 +1,238 @@
+// ---------------------------------------------------------------------------
+// Accounting core — Chart of Accounts, double-entry journal, periods.
+// Only src/server/services/ledger.ts may write JournalLine. See PLAN.md §5.
+// ---------------------------------------------------------------------------
+
+enum AccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  INCOME
+  EXPENSE
+}
+
+enum AccountSubType {
+  CURRENT_ASSET
+  BANK
+  CASH
+  ACCOUNTS_RECEIVABLE
+  INVENTORY
+  FIXED_ASSET
+  OTHER_ASSET
+  CURRENT_LIABILITY
+  ACCOUNTS_PAYABLE
+  TAX_LIABILITY
+  LONG_TERM_LIABILITY
+  OTHER_LIABILITY
+  EQUITY
+  RETAINED_EARNINGS
+  SALES
+  OTHER_INCOME
+  COST_OF_GOODS_SOLD
+  OPERATING_EXPENSE
+  PAYROLL_EXPENSE
+  OTHER_EXPENSE
+}
+
+/// Stable handles for accounts the engine must be able to find. Unique per org.
+enum SystemAccount {
+  ACCOUNTS_RECEIVABLE
+  ACCOUNTS_PAYABLE
+  INVENTORY
+  OUTPUT_TAX
+  INPUT_TAX
+  RETAINED_EARNINGS
+  OPENING_BALANCE_EQUITY
+  COST_OF_GOODS_SOLD
+  SALES
+  SALES_RETURNS
+  PURCHASE_RETURNS
+  CUSTOMER_ADVANCES
+  SUPPLIER_ADVANCES
+  GOODS_RECEIVED_NOT_INVOICED
+  SALARIES_EXPENSE
+  SALARIES_PAYABLE
+  PAYROLL_TAX_PAYABLE
+  PROVIDENT_FUND_PAYABLE
+  EMPLOYEE_LOAN_RECEIVABLE
+  STOCK_ADJUSTMENT
+  ROUNDING
+  WHT_RECEIVABLE
+  WHT_PAYABLE
+  UNDEPOSITED_FUNDS
+  EXCHANGE_GAIN_LOSS
+}
+
+enum JournalSource {
+  MANUAL
+  OPENING_BALANCE
+  INVOICE
+  ADVANCE_INVOICE
+  ARREARS_INVOICE
+  REFUND_INVOICE
+  DELIVERY_NOTE
+  RETURN_DELIVERY_NOTE
+  BILL
+  ADVANCE_BILL
+  ARREARS_BILL
+  REFUND_BILL
+  GOODS_RECEIVED_NOTE
+  RETURN_GOODS_RECEIVED_NOTE
+  PAYMENT
+  EXPENSE
+  STOCK_ADJUSTMENT
+  STOCK_TRANSFER
+  BANK_TRANSFER
+  PAYROLL
+  PAYROLL_PAYMENT
+  REVERSAL
+}
+
+enum FiscalYearStatus {
+  OPEN
+  CLOSED
+}
+
+model LedgerAccount {
+  id             String          @id @default(cuid())
+  organizationId String
+  code           String
+  name           String
+  type           AccountType
+  subType        AccountSubType
+  systemKey      SystemAccount?
+  parentId       String?
+  description    String?
+  currency       String?
+  isSystem       Boolean         @default(false)
+  isActive       Boolean         @default(true)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  parent       LedgerAccount?  @relation("AccountTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children     LedgerAccount[] @relation("AccountTree")
+
+  journalLines      JournalLine[]
+  bankAccounts      BankAccount[]
+  itemsIncome       Item[]              @relation("ItemIncomeAccount")
+  itemsExpense      Item[]              @relation("ItemExpenseAccount")
+  itemsInventory    Item[]              @relation("ItemInventoryAccount")
+  taxRatesOutput    TaxRate[]           @relation("TaxOutputAccount")
+  taxRatesInput     TaxRate[]           @relation("TaxInputAccount")
+  documentLines     DocumentLine[]
+  expenses          Expense[]
+  recurringExpenses RecurringExpense[]
+  salaryComponents  SalaryComponent[]
+  employeeLoans     EmployeeLoan[]
+
+  @@unique([organizationId, code])
+  @@unique([organizationId, systemKey])
+  @@index([organizationId, type])
+  @@index([organizationId, parentId])
+  @@map("ledger_account")
+}
+
+/// A balanced set of journal lines. Never edited once posted — voids create a reversal.
+model JournalEntry {
+  id             String        @id @default(cuid())
+  organizationId String
+  entryNo        String
+  date           DateTime      @db.Date
+  memo           String?
+  source         JournalSource @default(MANUAL)
+  sourceType     String?
+  sourceId       String?
+  isReversal     Boolean       @default(false)
+  reversesId     String?       @unique
+  postedById     String?
+  createdAt      DateTime      @default(now())
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  postedBy     User?         @relation("JournalPostedBy", fields: [postedById], references: [id], onDelete: SetNull)
+  reverses     JournalEntry? @relation("JournalReversal", fields: [reversesId], references: [id], onDelete: SetNull)
+  reversedBy   JournalEntry? @relation("JournalReversal")
+
+  lines            JournalLine[]
+  documents        Document[]
+  payments         Payment[]
+  expenses         Expense[]
+  stockAdjustments StockAdjustment[]
+  stockTransfers   StockTransfer[]
+  transfers        Transfer[]
+  bankTransactions BankTransaction[]
+  payrollRuns      PayrollRun[]
+
+  @@unique([organizationId, entryNo])
+  @@index([organizationId, date])
+  @@index([organizationId, sourceType, sourceId])
+  @@map("journal_entry")
+}
+
+/// One side of a posting. Exactly one of debit/credit is non-zero.
+model JournalLine {
+  id              String   @id @default(cuid())
+  organizationId  String
+  journalEntryId  String
+  ledgerAccountId String
+  lineNo          Int
+  debit           Decimal  @default(0) @db.Decimal(18, 4)
+  credit          Decimal  @default(0) @db.Decimal(18, 4)
+  description     String?
+  partyId         String?
+  jobId           String?
+  taxRateId       String?
+  employeeId      String?
+  /// Denormalised from the entry so ledger queries never need the join.
+  date            DateTime @db.Date
+
+  organization  Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  journalEntry  JournalEntry  @relation(fields: [journalEntryId], references: [id], onDelete: Cascade)
+  ledgerAccount LedgerAccount @relation(fields: [ledgerAccountId], references: [id], onDelete: Restrict)
+  party         Party?        @relation(fields: [partyId], references: [id], onDelete: SetNull)
+  job           Job?          @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  taxRate       TaxRate?      @relation(fields: [taxRateId], references: [id], onDelete: SetNull)
+  employee      Employee?     @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, ledgerAccountId, date])
+  @@index([organizationId, journalEntryId])
+  @@index([organizationId, partyId, date])
+  @@index([organizationId, jobId])
+  @@index([organizationId, taxRateId, date])
+  @@index([organizationId, date])
+  @@map("journal_line")
+}
+
+model FiscalYear {
+  id             String           @id @default(cuid())
+  organizationId String
+  name           String
+  startDate      DateTime         @db.Date
+  endDate        DateTime         @db.Date
+  status         FiscalYearStatus @default(OPEN)
+  closedAt       DateTime?
+  createdAt      DateTime         @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  taxSlabs     TaxSlab[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId, startDate, endDate])
+  @@map("fiscal_year")
+}
+
+/// Everything dated on or before `lockedThrough` is read-only.
+model PeriodLock {
+  id             String   @id @default(cuid())
+  organizationId String
+  lockedThrough  DateTime @db.Date
+  note           String?
+  lockedById     String?
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  lockedBy     User?        @relation(fields: [lockedById], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, lockedThrough])
+  @@map("period_lock")
+}

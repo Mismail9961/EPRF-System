@@ -1,0 +1,92 @@
+// ---------------------------------------------------------------------------
+// Direct expenses and recurring expense templates.
+// ---------------------------------------------------------------------------
+
+enum ExpenseStatus {
+  DRAFT
+  POSTED
+  VOID
+}
+
+enum RecurrenceFrequency {
+  WEEKLY
+  FORTNIGHTLY
+  MONTHLY
+  QUARTERLY
+  HALF_YEARLY
+  YEARLY
+}
+
+model Expense {
+  id               String        @id @default(cuid())
+  organizationId   String
+  number           String
+  date             DateTime      @db.Date
+  partyId          String?
+  bankAccountId    String
+  expenseAccountId String
+  amount           Decimal       @db.Decimal(18, 4)
+  taxRateId        String?
+  taxAmount        Decimal       @default(0) @db.Decimal(18, 4)
+  total            Decimal       @default(0) @db.Decimal(18, 4)
+  reference        String?
+  description      String?
+  receiptUrl       String?
+  jobId            String?
+  employeeId       String?
+  isBillable       Boolean       @default(false)
+  status           ExpenseStatus @default(POSTED)
+  journalEntryId   String?
+  recurringExpenseId String?
+  voidedAt         DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  party          Party?            @relation(fields: [partyId], references: [id], onDelete: SetNull)
+  bankAccount    BankAccount       @relation(fields: [bankAccountId], references: [id], onDelete: Restrict)
+  expenseAccount LedgerAccount     @relation(fields: [expenseAccountId], references: [id], onDelete: Restrict)
+  taxRate        TaxRate?          @relation(fields: [taxRateId], references: [id], onDelete: SetNull)
+  job            Job?              @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  employee       Employee?         @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  journalEntry   JournalEntry?     @relation(fields: [journalEntryId], references: [id], onDelete: SetNull)
+  recurring      RecurringExpense? @relation(fields: [recurringExpenseId], references: [id], onDelete: SetNull)
+
+  @@unique([organizationId, number])
+  @@index([organizationId, date])
+  @@index([organizationId, expenseAccountId, date])
+  @@index([organizationId, jobId])
+  @@map("expense")
+}
+
+model RecurringExpense {
+  id               String              @id @default(cuid())
+  organizationId   String
+  name             String
+  frequency        RecurrenceFrequency @default(MONTHLY)
+  startDate        DateTime            @db.Date
+  endDate          DateTime?           @db.Date
+  nextRunDate      DateTime            @db.Date
+  bankAccountId    String
+  expenseAccountId String
+  amount           Decimal             @db.Decimal(18, 4)
+  taxRateId        String?
+  description      String?
+  jobId            String?
+  isActive         Boolean             @default(true)
+  lastRunAt        DateTime?
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  bankAccount    BankAccount   @relation(fields: [bankAccountId], references: [id], onDelete: Restrict)
+  expenseAccount LedgerAccount @relation(fields: [expenseAccountId], references: [id], onDelete: Restrict)
+  taxRate        TaxRate?      @relation(fields: [taxRateId], references: [id], onDelete: SetNull)
+  job            Job?          @relation(fields: [jobId], references: [id], onDelete: SetNull)
+
+  expenses Expense[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId, isActive, nextRunDate])
+  @@map("recurring_expense")
+}

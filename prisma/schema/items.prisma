@@ -1,0 +1,87 @@
+// ---------------------------------------------------------------------------
+// Products / items, their categories and units of measure.
+// ---------------------------------------------------------------------------
+
+enum ItemType {
+  INVENTORY
+  NON_INVENTORY
+  SERVICE
+}
+
+model Item {
+  id                 String   @id @default(cuid())
+  organizationId     String
+  sku                String
+  barcode            String?
+  name               String
+  description        String?
+  type               ItemType @default(INVENTORY)
+  categoryId         String?
+  unitId             String?
+  purchasePrice      Decimal  @default(0) @db.Decimal(18, 6)
+  salePrice          Decimal  @default(0) @db.Decimal(18, 6)
+  salesTaxRateId     String?
+  purchaseTaxRateId  String?
+  incomeAccountId    String?
+  expenseAccountId   String?
+  inventoryAccountId String?
+  reorderLevel       Decimal  @default(0) @db.Decimal(18, 4)
+  imageUrl           String?
+  /// Weighted-average unit cost, recomputed on every inbound movement.
+  avgCost            Decimal  @default(0) @db.Decimal(18, 6)
+  isActive           Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  organization     Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  category         ItemCategory?  @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  unit             Unit?          @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  salesTaxRate     TaxRate?       @relation("ItemSalesTax", fields: [salesTaxRateId], references: [id], onDelete: SetNull)
+  purchaseTaxRate  TaxRate?       @relation("ItemPurchaseTax", fields: [purchaseTaxRateId], references: [id], onDelete: SetNull)
+  incomeAccount    LedgerAccount? @relation("ItemIncomeAccount", fields: [incomeAccountId], references: [id], onDelete: SetNull)
+  expenseAccount   LedgerAccount? @relation("ItemExpenseAccount", fields: [expenseAccountId], references: [id], onDelete: SetNull)
+  inventoryAccount LedgerAccount? @relation("ItemInventoryAccount", fields: [inventoryAccountId], references: [id], onDelete: SetNull)
+
+  documentLines         DocumentLine[]
+  stockLevels           StockLevel[]
+  stockMovements        StockMovement[]
+  stockAdjustmentLines  StockAdjustmentLine[]
+  stockTransferLines    StockTransferLine[]
+
+  @@unique([organizationId, sku])
+  @@index([organizationId, isActive, type])
+  @@index([organizationId, name])
+  @@index([organizationId, barcode])
+  @@map("item")
+}
+
+model ItemCategory {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  description    String?
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  items        Item[]
+
+  @@unique([organizationId, name])
+  @@map("item_category")
+}
+
+model Unit {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  symbol         String
+  precision      Int      @default(2)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  items        Item[]
+  documentLines DocumentLine[]
+
+  @@unique([organizationId, name])
+  @@map("unit")
+}

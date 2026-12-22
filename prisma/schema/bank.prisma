@@ -1,0 +1,279 @@
+// ---------------------------------------------------------------------------
+// Bank & cash — accounts, payments with allocation, transfers, cheques,
+// reconciliation and statement import.
+// ---------------------------------------------------------------------------
+
+enum BankAccountKind {
+  BANK
+  CASH
+}
+
+enum PaymentDirection {
+  RECEIVE
+  PAY
+}
+
+enum PaymentMethod {
+  CASH
+  CHEQUE
+  BANK_TRANSFER
+  CARD
+  ONLINE
+  OTHER
+}
+
+enum PaymentStatus {
+  DRAFT
+  POSTED
+  VOID
+}
+
+enum BankTransactionType {
+  DEPOSIT
+  WITHDRAWAL
+  TRANSFER_IN
+  TRANSFER_OUT
+  PAYMENT_IN
+  PAYMENT_OUT
+  FEE
+  INTEREST
+}
+
+enum ChequeDirection {
+  ISSUED
+  RECEIVED
+}
+
+enum ChequeStatus {
+  PENDING
+  DEPOSITED
+  CLEARED
+  BOUNCED
+  CANCELLED
+}
+
+enum ReconciliationStatus {
+  IN_PROGRESS
+  COMPLETED
+}
+
+model BankAccount {
+  id              String          @id @default(cuid())
+  organizationId  String
+  name            String
+  kind            BankAccountKind @default(BANK)
+  ledgerAccountId String
+  accountNumber   String?
+  iban            String?
+  bankName        String?
+  branch          String?
+  currency        String          @default("PKR")
+  openingBalance  Decimal         @default(0) @db.Decimal(18, 4)
+  openingDate     DateTime?       @db.Date
+  isDefault       Boolean         @default(false)
+  isActive        Boolean         @default(true)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  organization  Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  ledgerAccount LedgerAccount @relation(fields: [ledgerAccountId], references: [id], onDelete: Restrict)
+
+  payments         Payment[]
+  transactions     BankTransaction[]
+  transfersFrom    Transfer[]        @relation("TransferFromAccount")
+  transfersTo      Transfer[]        @relation("TransferToAccount")
+  cheques          Cheque[]
+  reconciliations  Reconciliation[]
+  statementLines   StatementLine[]
+  expenses         Expense[]
+  recurringExpenses RecurringExpense[]
+  payslips         Payslip[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId, isActive])
+  @@map("bank_account")
+}
+
+/// One payment, allocated across many invoices or bills.
+model Payment {
+  id                    String           @id @default(cuid())
+  organizationId        String
+  direction             PaymentDirection
+  number                String
+  partyId               String
+  bankAccountId         String
+  date                  DateTime         @db.Date
+  method                PaymentMethod    @default(BANK_TRANSFER)
+  reference             String?
+  currency              String           @default("PKR")
+  exchangeRate          Decimal          @default(1) @db.Decimal(18, 8)
+  amount                Decimal          @db.Decimal(18, 4)
+  /// Received/paid but not yet allocated to a document.
+  unapplied             Decimal          @default(0) @db.Decimal(18, 4)
+  /// Tax withheld by the payer (PLAN.md D9).
+  withholdingTaxAmount  Decimal          @default(0) @db.Decimal(18, 4)
+  withholdingTaxRateId  String?
+  status                PaymentStatus    @default(POSTED)
+  notes                 String?
+  journalEntryId        String?
+  voidedAt              DateTime?
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  party        Party         @relation(fields: [partyId], references: [id], onDelete: Restrict)
+  bankAccount  BankAccount   @relation(fields: [bankAccountId], references: [id], onDelete: Restrict)
+  journalEntry JournalEntry? @relation(fields: [journalEntryId], references: [id], onDelete: SetNull)
+
+  allocations PaymentAllocation[]
+  cheques     Cheque[]
+
+  @@unique([organizationId, direction, number])
+  @@index([organizationId, partyId, date])
+  @@index([organizationId, date])
+  @@index([organizationId, bankAccountId, date])
+  @@map("payment")
+}
+
+model PaymentAllocation {
+  id             String  @id @default(cuid())
+  organizationId String
+  paymentId      String
+  documentId     String
+  amount         Decimal @db.Decimal(18, 4)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  payment      Payment      @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  document     Document     @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([paymentId, documentId])
+  @@index([organizationId, documentId])
+  @@map("payment_allocation")
+}
+
+/// Every movement through a bank/cash account, including the reconciliation flag.
+model BankTransaction {
+  id               String              @id @default(cuid())
+  organizationId   String
+  bankAccountId    String
+  date             DateTime            @db.Date
+  type             BankTransactionType
+  /// Signed: positive in, negative out.
+  amount           Decimal             @db.Decimal(18, 4)
+  description      String?
+  reference        String?
+  sourceType       String?
+  sourceId         String?
+  reconciliationId String?
+  clearedDate      DateTime?           @db.Date
+  journalEntryId   String?
+  createdAt        DateTime            @default(now())
+
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  bankAccount    BankAccount     @relation(fields: [bankAccountId], references: [id], onDelete: Cascade)
+  reconciliation Reconciliation? @relation(fields: [reconciliationId], references: [id], onDelete: SetNull)
+  journalEntry   JournalEntry?   @relation(fields: [journalEntryId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, bankAccountId, date])
+  @@index([organizationId, sourceType, sourceId])
+  @@index([organizationId, reconciliationId])
+  @@map("bank_transaction")
+}
+
+model Transfer {
+  id                   String   @id @default(cuid())
+  organizationId       String
+  number               String
+  date                 DateTime @db.Date
+  fromBankAccountId    String
+  toBankAccountId      String
+  amount               Decimal  @db.Decimal(18, 4)
+  fee                  Decimal  @default(0) @db.Decimal(18, 4)
+  reference            String?
+  note                 String?
+  journalEntryId       String?
+  voidedAt             DateTime?
+  createdAt            DateTime @default(now())
+
+  organization    Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  fromBankAccount BankAccount   @relation("TransferFromAccount", fields: [fromBankAccountId], references: [id], onDelete: Restrict)
+  toBankAccount   BankAccount   @relation("TransferToAccount", fields: [toBankAccountId], references: [id], onDelete: Restrict)
+  journalEntry    JournalEntry? @relation(fields: [journalEntryId], references: [id], onDelete: SetNull)
+
+  @@unique([organizationId, number])
+  @@index([organizationId, date])
+  @@map("transfer")
+}
+
+model Cheque {
+  id             String          @id @default(cuid())
+  organizationId String
+  chequeNumber   String
+  direction      ChequeDirection
+  bankAccountId  String?
+  partyId        String?
+  paymentId      String?
+  amount         Decimal         @db.Decimal(18, 4)
+  issueDate      DateTime        @db.Date
+  dueDate        DateTime?       @db.Date
+  status         ChequeStatus    @default(PENDING)
+  clearedDate    DateTime?       @db.Date
+  note           String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  bankAccount  BankAccount? @relation(fields: [bankAccountId], references: [id], onDelete: SetNull)
+  party        Party?       @relation(fields: [partyId], references: [id], onDelete: SetNull)
+  payment      Payment?     @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+
+  @@unique([organizationId, direction, chequeNumber])
+  @@index([organizationId, status, dueDate])
+  @@map("cheque")
+}
+
+model Reconciliation {
+  id               String               @id @default(cuid())
+  organizationId   String
+  bankAccountId    String
+  statementDate    DateTime             @db.Date
+  statementBalance Decimal              @db.Decimal(18, 4)
+  openingBalance   Decimal              @default(0) @db.Decimal(18, 4)
+  bookBalance      Decimal              @default(0) @db.Decimal(18, 4)
+  difference       Decimal              @default(0) @db.Decimal(18, 4)
+  status           ReconciliationStatus @default(IN_PROGRESS)
+  completedAt      DateTime?
+  completedById    String?
+  createdAt        DateTime             @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  bankAccount  BankAccount  @relation(fields: [bankAccountId], references: [id], onDelete: Cascade)
+  completedBy  User?        @relation(fields: [completedById], references: [id], onDelete: SetNull)
+
+  transactions BankTransaction[]
+
+  @@index([organizationId, bankAccountId, statementDate])
+  @@map("reconciliation")
+}
+
+/// A row imported from a CSV bank statement, before it is matched.
+model StatementLine {
+  id              String    @id @default(cuid())
+  organizationId  String
+  bankAccountId   String
+  date            DateTime  @db.Date
+  description     String
+  reference       String?
+  amount          Decimal   @db.Decimal(18, 4)
+  matchedType     String?
+  matchedId       String?
+  importBatchId   String
+  createdAt       DateTime  @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  bankAccount  BankAccount  @relation(fields: [bankAccountId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, bankAccountId, date])
+  @@index([organizationId, importBatchId])
+  @@map("statement_line")
+}

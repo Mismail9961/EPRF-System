@@ -1,0 +1,41 @@
+// ---------------------------------------------------------------------------
+// Job Center — jobs/projects that revenue and cost are tagged to.
+// ---------------------------------------------------------------------------
+
+enum JobStatus {
+  PLANNED
+  IN_PROGRESS
+  ON_HOLD
+  COMPLETED
+  CANCELLED
+}
+
+model Job {
+  id             String    @id @default(cuid())
+  organizationId String
+  code           String
+  name           String
+  partyId        String?
+  status         JobStatus @default(PLANNED)
+  startDate      DateTime? @db.Date
+  endDate        DateTime? @db.Date
+  budget         Decimal   @default(0) @db.Decimal(18, 4)
+  description    String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  party        Party?       @relation(fields: [partyId], references: [id], onDelete: SetNull)
+
+  documents         Document[]
+  documentLines     DocumentLine[]
+  expenses          Expense[]
+  recurringExpenses RecurringExpense[]
+  journalLines      JournalLine[]
+  payslips          Payslip[]
+
+  @@unique([organizationId, code])
+  @@index([organizationId, status])
+  @@index([organizationId, partyId])
+  @@map("job")
+}

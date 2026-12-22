@@ -1,0 +1,206 @@
+// ---------------------------------------------------------------------------
+// Trade documents. One table carries all sixteen sales/purchase types so that
+// numbering, the line editor, PDFs and the conversion graph exist once.
+// See PLAN.md D1.
+// ---------------------------------------------------------------------------
+
+enum DocumentDirection {
+  SALES
+  PURCHASE
+}
+
+enum DocumentType {
+  // Sales
+  QUOTATION
+  SALE_ORDER
+  DELIVERY_NOTE
+  RETURN_DELIVERY_NOTE
+  INVOICE
+  ADVANCE_INVOICE
+  ARREARS_INVOICE
+  REFUND_INVOICE
+  // Purchase
+  PURCHASE_REQUISITION
+  PURCHASE_ORDER
+  GOODS_RECEIVED_NOTE
+  RETURN_GOODS_RECEIVED_NOTE
+  BILL
+  ADVANCE_BILL
+  ARREARS_BILL
+  REFUND_BILL
+}
+
+enum DocumentStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  SENT
+  PARTIAL
+  COMPLETED
+  PAID
+  CANCELLED
+  VOID
+}
+
+enum DiscountType {
+  PERCENT
+  AMOUNT
+}
+
+model Document {
+  id             String            @id @default(cuid())
+  organizationId String
+  direction      DocumentDirection
+  type           DocumentType
+  number         String
+  partyId        String
+  date           DateTime          @db.Date
+  dueDate        DateTime?         @db.Date
+  validUntil     DateTime?         @db.Date
+  reference      String?
+  warehouseId    String?
+  jobId          String?
+  currency       String            @default("PKR")
+  exchangeRate   Decimal           @default(1) @db.Decimal(18, 8)
+  status         DocumentStatus    @default(DRAFT)
+
+  subtotal       Decimal @default(0) @db.Decimal(18, 4)
+  discountTotal  Decimal @default(0) @db.Decimal(18, 4)
+  taxTotal       Decimal @default(0) @db.Decimal(18, 4)
+  total          Decimal @default(0) @db.Decimal(18, 4)
+  /// Settled by payments and applied credits. Display only — AR/AP truth is the ledger.
+  amountPaid     Decimal @default(0) @db.Decimal(18, 4)
+  amountCredited Decimal @default(0) @db.Decimal(18, 4)
+
+  notes         String?
+  internalNotes String?
+  terms         String?
+
+  /// Arrears documents: the period the back-dated charge belongs to.
+  periodFrom DateTime? @db.Date
+  periodTo   DateTime? @db.Date
+
+  journalEntryId String?
+  createdById    String?
+  approvedById   String?
+  approvedAt     DateTime?
+  sentAt         DateTime?
+  voidedAt       DateTime?
+  voidReason     String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  party        Party         @relation(fields: [partyId], references: [id], onDelete: Restrict)
+  warehouse    Warehouse?    @relation(fields: [warehouseId], references: [id], onDelete: SetNull)
+  job          Job?          @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  journalEntry JournalEntry? @relation(fields: [journalEntryId], references: [id], onDelete: SetNull)
+  createdBy    User?         @relation("DocumentCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  approvedBy   User?         @relation("DocumentApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+
+  lines       DocumentLine[]
+  linksFrom   DocumentLink[]      @relation("LinkFromDocument")
+  linksTo     DocumentLink[]      @relation("LinkToDocument")
+  allocations PaymentAllocation[]
+  advancesGiven    AdvanceAdjustment[] @relation("AdvanceSource")
+  advancesApplied  AdvanceAdjustment[] @relation("AdvanceTarget")
+
+  @@unique([organizationId, type, number])
+  @@index([organizationId, direction, type, status])
+  @@index([organizationId, partyId, date])
+  @@index([organizationId, date])
+  @@index([organizationId, type, dueDate])
+  @@index([organizationId, jobId])
+  @@map("document")
+}
+
+model DocumentLine {
+  id             String  @id @default(cuid())
+  organizationId String
+  documentId     String
+  lineNo         Int
+  itemId         String?
+  description    String
+  quantity       Decimal @db.Decimal(18, 4)
+  unitId         String?
+  rate           Decimal @db.Decimal(18, 6)
+
+  discountType   DiscountType @default(PERCENT)
+  discountValue  Decimal      @default(0) @db.Decimal(18, 4)
+  discountAmount Decimal      @default(0) @db.Decimal(18, 4)
+
+  taxRateId String?
+  taxAmount Decimal @default(0) @db.Decimal(18, 4)
+  lineTotal Decimal @default(0) @db.Decimal(18, 4)
+
+  ledgerAccountId String?
+  warehouseId     String?
+  jobId           String?
+
+  /// Partial-conversion tracking (ordered 10, delivered 6).
+  qtyDelivered Decimal @default(0) @db.Decimal(18, 4)
+  qtyInvoiced  Decimal @default(0) @db.Decimal(18, 4)
+  qtyReturned  Decimal @default(0) @db.Decimal(18, 4)
+
+  /// Unit cost consumed at posting time, for COGS and stock valuation.
+  unitCost Decimal @default(0) @db.Decimal(18, 6)
+
+  organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  document      Document       @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  item          Item?          @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  unit          Unit?          @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  taxRate       TaxRate?       @relation(fields: [taxRateId], references: [id], onDelete: SetNull)
+  ledgerAccount LedgerAccount? @relation(fields: [ledgerAccountId], references: [id], onDelete: SetNull)
+  warehouse     Warehouse?     @relation(fields: [warehouseId], references: [id], onDelete: SetNull)
+  job           Job?           @relation(fields: [jobId], references: [id], onDelete: SetNull)
+
+  linksFrom DocumentLink[] @relation("LinkFromLine")
+  linksTo   DocumentLink[] @relation("LinkToLine")
+
+  @@unique([documentId, lineNo])
+  @@index([organizationId, documentId])
+  @@index([organizationId, itemId])
+  @@map("document_line")
+}
+
+/// Edge in the conversion graph: Quotation→SO→DN→Invoice, Requisition→PO→GRN→Bill.
+/// `quantity` is what this edge carried, so partials are exact.
+model DocumentLink {
+  id             String  @id @default(cuid())
+  organizationId String
+  fromDocumentId String
+  toDocumentId   String
+  fromLineId     String?
+  toLineId       String?
+  quantity       Decimal @default(0) @db.Decimal(18, 4)
+  createdAt      DateTime @default(now())
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  fromDocument Document      @relation("LinkFromDocument", fields: [fromDocumentId], references: [id], onDelete: Cascade)
+  toDocument   Document      @relation("LinkToDocument", fields: [toDocumentId], references: [id], onDelete: Cascade)
+  fromLine     DocumentLine? @relation("LinkFromLine", fields: [fromLineId], references: [id], onDelete: Cascade)
+  toLine       DocumentLine? @relation("LinkToLine", fields: [toLineId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, fromDocumentId])
+  @@index([organizationId, toDocumentId])
+  @@map("document_link")
+}
+
+/// Applying an Advance Invoice/Bill against a later Invoice/Bill.
+model AdvanceAdjustment {
+  id                  String   @id @default(cuid())
+  organizationId      String
+  advanceDocumentId   String
+  appliedToDocumentId String
+  amount              Decimal  @db.Decimal(18, 4)
+  journalEntryId      String?
+  createdAt           DateTime @default(now())
+
+  organization  Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  advanceDocument   Document @relation("AdvanceSource", fields: [advanceDocumentId], references: [id], onDelete: Cascade)
+  appliedToDocument Document @relation("AdvanceTarget", fields: [appliedToDocumentId], references: [id], onDelete: Cascade)
+
+  @@unique([advanceDocumentId, appliedToDocumentId])
+  @@index([organizationId])
+  @@map("advance_adjustment")
+}

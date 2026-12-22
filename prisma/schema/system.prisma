@@ -1,0 +1,120 @@
+// ---------------------------------------------------------------------------
+// Cross-cutting system tables: numbering, FX, audit, attachments, notifications.
+// ---------------------------------------------------------------------------
+
+enum NumberResetPolicy {
+  NEVER
+  YEARLY
+  MONTHLY
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  VOID
+  APPROVE
+  POST
+  LOGIN
+  EXPORT
+  IMPORT
+}
+
+/// Per-document-type counter. Numbers are claimed with an atomic increment
+/// inside the document's own transaction, so concurrent creates never collide.
+model NumberSeries {
+  id             String            @id @default(cuid())
+  organizationId String
+  /// DocumentType value, or one of: PAYMENT_RECEIVE, PAYMENT_PAY, EXPENSE,
+  /// JOURNAL, TRANSFER, STOCK_ADJUSTMENT, STOCK_TRANSFER, EMPLOYEE, LOAN, JOB,
+  /// CUSTOMER, SUPPLIER, ITEM.
+  docType        String
+  prefix         String
+  nextNumber     Int               @default(1)
+  padding        Int               @default(4)
+  resetPolicy    NumberResetPolicy @default(NEVER)
+  lastResetAt    DateTime?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, docType])
+  @@map("number_series")
+}
+
+model ExchangeRate {
+  id             String   @id @default(cuid())
+  organizationId String
+  fromCurrency   String
+  toCurrency     String
+  rate           Decimal  @db.Decimal(18, 8)
+  date           DateTime @db.Date
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, fromCurrency, toCurrency, date])
+  @@index([organizationId, date])
+  @@map("exchange_rate")
+}
+
+model AuditLog {
+  id             String      @id @default(cuid())
+  organizationId String
+  userId         String?
+  action         AuditAction
+  entity         String
+  entityId       String
+  before         Json?
+  after          Json?
+  summary        String?
+  ipAddress      String?
+  userAgent      String?
+  createdAt      DateTime    @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt])
+  @@index([organizationId, entity, entityId])
+  @@index([organizationId, userId])
+  @@map("audit_log")
+}
+
+model Attachment {
+  id             String   @id @default(cuid())
+  organizationId String
+  entity         String
+  entityId       String
+  fileName       String
+  url            String
+  mimeType       String
+  size           Int
+  uploadedById   String?
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  uploadedBy   User?        @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, entity, entityId])
+  @@map("attachment")
+}
+
+model Notification {
+  id             String    @id @default(cuid())
+  organizationId String
+  userId         String
+  type           String
+  title          String
+  body           String?
+  link           String?
+  readAt         DateTime?
+  createdAt      DateTime  @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, userId, readAt])
+  @@map("notification")
+}

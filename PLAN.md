@@ -1,0 +1,411 @@
+# Ledgerly — Build Plan
+
+Multi-tenant cloud accounting & ERP SaaS. This document is the design of record:
+schema, routes, folder structure, phase order, and every decision taken where the
+spec was silent. Decisions are logged in [§9 Decision Log](#9-decision-log).
+
+---
+
+## 1. Stack
+
+| Concern | Choice |
+|---|---|
+| Framework | Next.js 15 (App Router, RSC, server actions) |
+| Language | TypeScript, `strict: true`, `noUncheckedIndexedAccess` |
+| Styling | Tailwind CSS v4 (CSS-first config) + shadcn/ui + lucide-react |
+| Database | PostgreSQL (Neon) via Prisma ORM |
+| Auth | Better Auth — email/password, verification, reset, organization plugin |
+| Validation | Zod schemas shared by client (React Hook Form) and server |
+| Tables | TanStack Table v8 (server-driven pagination/sort/filter) |
+| Charts | Recharts |
+| PDFs | @react-pdf/renderer |
+| Email | Resend (dev: console transport) |
+| Money | Prisma `Decimal` + decimal.js — never a JS float |
+| Unit tests | Vitest (accounting engine, tax, payroll, costing) |
+| E2E | Playwright (signup → invoice → payment → report) |
+| Files | Vercel Blob (S3-compatible adapter behind one interface) |
+| Deploy | Vercel + Neon |
+
+---
+
+## 2. Folder structure
+
+```
+prisma/
+  schema/                     # split Prisma schema files
+    schema.prisma             # datasource, generator
+    auth.prisma               # User, Session, Account, Verification, Organization, Member, Invitation
+    accounting.prisma         # LedgerAccount, JournalEntry, JournalLine, FiscalYear, PeriodLock
+    parties.prisma            # Party, PaymentTerm
+    items.prisma              # Item, ItemCategory, Unit
+    inventory.prisma          # Warehouse, StockLevel, StockMovement, StockAdjustment, StockTransfer
+    tax.prisma                # TaxRate, TaxGroup, TaxFilingPeriod
+    documents.prisma          # Document, DocumentLine, DocumentLink
+    bank.prisma               # BankAccount, Payment, PaymentAllocation, BankTransaction, Transfer,
+                              #   Cheque, Reconciliation, StatementLine
+    expense.prisma            # Expense, RecurringExpense
+    payroll.prisma            # Employee, SalaryComponent, PayrollPeriod, PayrollRun, Payslip, Attendance, ...
+    jobs.prisma               # Job
+    system.prisma             # NumberSeries, ExchangeRate, AuditLog, Attachment, Notification
+  migrations/
+  seed.ts
+src/
+  app/
+    (marketing)/page.tsx                  # landing
+    (auth)/login | signup | verify-email | forgot-password | reset-password
+    (app)/
+      layout.tsx                          # shell: sidebar + topbar + org guard
+      home | dashboard
+      customers | suppliers
+      sales/<doc-slug>                    # 8 sales document types
+      purchase/<doc-slug>                 # 8 purchase document types
+      bank/{accounts,receive-payment,make-payment,transfers,reconciliation,cheques}
+      expenses
+      inventory/{stock-on-hand,warehouses,adjustments,transfers,ledger}
+      items
+      accounts            (+ /journals)   # Chart of Accounts
+      tax-center
+      employees/{list,components,settings,periods,generation,payments,attendance}
+      jobs
+      reports/<report-slug>
+      analytics
+      settings/<section>
+    api/auth/[...all]/route.ts
+    api/{upload,pdf,export}/...
+  components/
+    ui/                       # shadcn primitives
+    layout/                   # sidebar, topbar, command palette, org switcher, breadcrumbs
+    data-table/               # generic server-driven table
+    documents/                # line-item editor, totals panel, status badge, conversion dialog
+    charts/
+  lib/
+    db.ts                     # Prisma singleton
+    auth.ts | auth-client.ts
+    money.ts                  # Decimal helpers, amount-in-words
+    permissions.ts            # role × module × action matrix
+    validations/              # Zod schemas per module
+    pdf/                      # document templates
+    export/                   # csv + xlsx writers
+    utils.ts
+  server/
+    tenant.ts                 # ⬅ THE scoping helper (see §4)
+    actions/                  # server actions per module
+    services/
+      ledger.ts               # postJournal / reverseJournal — the only writer of JournalLine
+      numbering.ts            # atomic document numbers
+      documents.ts            # create/approve/void/convert
+      inventory.ts            # weighted-average costing, movements
+      tax.ts
+      payroll.ts
+      reports/                # one module per report, all read from the ledger
+    audit.ts
+tests/
+  unit/                       # Vitest
+  e2e/                        # Playwright
+```
+
+---
+
+## 3. Database schema
+
+### 3.1 Auth & tenancy
+- **User** — id, name, email (unique), emailVerified, image, timestamps.
+- **Session** — userId, token, expiresAt, ipAddress, userAgent, **activeOrganizationId**.
+- **Account** — Better Auth credential/OAuth rows (hashed password lives here).
+- **Verification** — email-verify & password-reset tokens.
+- **Organization** — name, slug, logoUrl, **country, baseCurrency (PKR), ntn, strn, address,
+  phone, email, website, fiscalYearStartMonth, dateFormat, numberFormat, decimalPlaces,
+  pdfAccentColor, pdfFooter, defaultTerms, timezone, onboardingState (Json)**.
+- **Member** — organizationId, userId, role, timestamps. `@@unique([organizationId, userId])`.
+- **MemberPermission** — optional per-member override: module, action, allowed.
+- **Invitation** — organizationId, email, role, status, expiresAt, inviterId.
+
+Roles: `OWNER | ADMIN | ACCOUNTANT | SALES | PURCHASE | HR | VIEWER`.
+
+### 3.2 Accounting core
+- **LedgerAccount** — orgId, code, name, type (`ASSET|LIABILITY|EQUITY|INCOME|EXPENSE`),
+  subType, parentId (self-relation → tree), isSystem, **systemKey** (unique per org;
+  `AR, AP, INVENTORY, OUTPUT_TAX, INPUT_TAX, RETAINED_EARNINGS, OPENING_BALANCE_EQUITY,
+  COGS, SALES, SALES_RETURNS, CUSTOMER_ADVANCES, SUPPLIER_ADVANCES, SALARIES_EXPENSE,
+  SALARIES_PAYABLE, PAYROLL_TAX_PAYABLE, STOCK_ADJUSTMENT, ROUNDING, WHT_RECEIVABLE,
+  WHT_PAYABLE`), currency, isActive, description.
+  `@@unique([organizationId, code])`.
+- **JournalEntry** — orgId, entryNo, date, memo, source (`MANUAL|INVOICE|BILL|PAYMENT|
+  EXPENSE|DELIVERY|GRN|ADJUSTMENT|TRANSFER|PAYROLL|OPENING|REVERSAL`), sourceType,
+  sourceId, isReversal, reversesId, postedById, timestamps.
+- **JournalLine** — orgId, journalEntryId, ledgerAccountId, **debit Decimal(18,4)**,
+  **credit Decimal(18,4)**, description, lineNo, partyId?, jobId?, taxRateId?, employeeId?.
+  Indexes: `(orgId, ledgerAccountId)`, `(orgId, journalEntryId)`, `(orgId, partyId)`, `(orgId, jobId)`.
+- **FiscalYear** — orgId, name, startDate, endDate, status (`OPEN|CLOSED`).
+- **PeriodLock** — orgId, lockedThrough (date), lockedById, note.
+
+### 3.3 Parties, items, tax
+- **Party** — orgId, type (`CUSTOMER|SUPPLIER|BOTH`), code, name, displayName, email, phone,
+  ntn, strn, billingAddress Json, shippingAddress Json, paymentTermId, creditLimit,
+  currency, openingBalance, openingBalanceDate, isActive, notes.
+- **PaymentTerm** — orgId, name, days, isDefault.
+- **Item** — orgId, sku, barcode, name, description, type (`INVENTORY|NON_INVENTORY|SERVICE`),
+  categoryId, unitId, purchasePrice, salePrice, salesTaxRateId, purchaseTaxRateId,
+  incomeAccountId, expenseAccountId, inventoryAccountId, reorderLevel, imageUrl,
+  **avgCost Decimal(18,6)**, isActive.
+- **ItemCategory**, **Unit** (name, symbol, precision).
+- **TaxRate** — orgId, name, rate Decimal(9,4), kind (`SALES|WITHHOLDING|OTHER`), isCompound,
+  outputAccountId, inputAccountId, isActive, isDefault.
+- **TaxGroup** + **TaxGroupRate** (many-to-many with ordering for compounding).
+- **TaxFilingPeriod** — orgId, name, startDate, endDate, status (`OPEN|FILED|PAID`),
+  filedAt, paidAt, reference, outputTotal, inputTotal, netPayable.
+
+### 3.4 Trade documents — one table, sixteen types
+`Document` + `DocumentLine` + `DocumentLink` carry every sales and purchase document.
+*Rationale in §9/D1.*
+
+- **Document** — orgId, **direction (`SALES|PURCHASE`)**, **type** (`QUOTATION, SALE_ORDER,
+  DELIVERY_NOTE, RETURN_DELIVERY_NOTE, INVOICE, ADVANCE_INVOICE, ARREARS_INVOICE,
+  REFUND_INVOICE, PURCHASE_REQUISITION, PURCHASE_ORDER, GRN, RETURN_GRN, BILL,
+  ADVANCE_BILL, ARREARS_BILL, REFUND_BILL`), number, partyId, date, dueDate, validUntil,
+  reference, warehouseId, currency, exchangeRate, **status** (`DRAFT|PENDING_APPROVAL|
+  APPROVED|SENT|PARTIAL|COMPLETED|PAID|CANCELLED|VOID`), subtotal, discountTotal, taxTotal,
+  **total**, amountPaid, amountCredited, notes, internalNotes, terms, jobId,
+  periodFrom, periodTo (arrears link to original period), createdById, approvedById,
+  approvedAt, voidedAt, voidReason, journalEntryId.
+  `@@unique([organizationId, type, number])`; indexes on `(orgId, direction, type, status)`,
+  `(orgId, partyId)`, `(orgId, date)`.
+- **DocumentLine** — orgId, documentId, lineNo, itemId, description, quantity Decimal(18,4),
+  unitId, rate Decimal(18,6), discountType (`PERCENT|AMOUNT`), discountValue, discountAmount,
+  taxRateId, taxAmount, lineTotal, ledgerAccountId, warehouseId, jobId,
+  **qtyDelivered, qtyInvoiced, qtyReturned** (partial-conversion tracking).
+- **DocumentLink** — orgId, fromDocumentId, toDocumentId, fromLineId?, toLineId?, quantity.
+  Drives Quotation→SO→DN→Invoice and Requisition→PO→GRN→Bill, including partials.
+- **AdvanceAdjustment** — advanceDocumentId, appliedToDocumentId, amount.
+
+### 3.5 Inventory
+- **Warehouse** — orgId, code, name, address, isDefault, isActive.
+- **StockLevel** — orgId, itemId, warehouseId, quantity. `@@unique([itemId, warehouseId])`.
+- **StockMovement** — orgId, itemId, warehouseId, date, type (`PURCHASE|SALE|RETURN_IN|
+  RETURN_OUT|ADJUSTMENT|TRANSFER_IN|TRANSFER_OUT|OPENING`), quantity (signed),
+  unitCost, value, **runningQty, runningValue** (ledger view), sourceType, sourceId, lineId, note.
+- **StockAdjustment** (+ **StockAdjustmentLine**) — reason, warehouse, journalEntryId.
+- **StockTransfer** (+ **StockTransferLine**) — from/to warehouse, date, status.
+
+### 3.6 Bank
+- **BankAccount** — orgId, name, kind (`BANK|CASH`), ledgerAccountId, accountNumber, iban,
+  bankName, branch, currency, openingBalance, isDefault, isActive.
+- **Payment** — orgId, direction (`RECEIVE|PAY`), number, partyId, bankAccountId, date,
+  method (`CASH|CHEQUE|BANK_TRANSFER|CARD|ONLINE|OTHER`), reference, currency, exchangeRate,
+  amount, **unapplied**, withholdingTaxAmount, status, notes, journalEntryId.
+- **PaymentAllocation** — paymentId, documentId, amount. One payment → many invoices/bills.
+- **BankTransaction** — orgId, bankAccountId, date, type, amount (signed), description,
+  reference, sourceType, sourceId, reconciliationId, clearedDate, journalEntryId.
+- **Transfer** — from/to bankAccountId, date, amount, fee, reference, journalEntryId.
+- **Cheque** — orgId, chequeNumber, direction (`ISSUED|RECEIVED`), bankAccountId, partyId,
+  amount, issueDate, dueDate, status (`PENDING|DEPOSITED|CLEARED|BOUNCED|CANCELLED`),
+  clearedDate, paymentId.
+- **Reconciliation** — orgId, bankAccountId, statementDate, statementBalance, bookBalance,
+  difference, status (`IN_PROGRESS|COMPLETED`), completedAt, completedById.
+- **StatementLine** — imported CSV rows awaiting match.
+
+### 3.7 Expense
+- **Expense** — orgId, number, date, partyId?, bankAccountId, expenseAccountId, amount,
+  taxRateId, taxAmount, total, reference, description, receiptUrl, jobId, employeeId,
+  isBillable, journalEntryId, recurringExpenseId.
+- **RecurringExpense** — template + frequency, nextRunDate, isActive.
+
+### 3.8 Payroll
+- **Employee** — orgId, code, firstName, lastName, email, phone, cnic, departmentId,
+  designationId, joiningDate, leavingDate, status (`ACTIVE|INACTIVE|TERMINATED`),
+  bankName, bankAccountNumber, basicSalary, payFrequency, address, dateOfBirth, gender, userId?.
+- **Department**, **Designation**.
+- **SalaryComponent** — orgId, name, kind (`ADDITION|DEDUCTION`), calcType (`FIXED|
+  PERCENT_OF_BASIC|PERCENT_OF_GROSS|FORMULA`), defaultValue, isRecurring, isTaxable,
+  affectsOvertime, ledgerAccountId, isSystem.
+- **EmployeeSalaryComponent** — employeeId, componentId, calcType, value, effectiveFrom,
+  effectiveTo, isRecurring.
+- **EmployeeLoan** (+ **LoanInstallment**) — principal, installmentAmount, startDate,
+  balance, status; recovered automatically each payroll run.
+- **PayrollSettings** — orgId, payFrequency, workingDaysPerMonth, overtimeMultiplier,
+  lateDeductionRule, salariesExpenseAccountId, salariesPayableAccountId,
+  taxPayableAccountId, pfPayableAccountId, loanReceivableAccountId.
+- **TaxSlab** — orgId, fiscalYearId, fromAmount, toAmount, rate, fixedAmount.
+- **PayrollPeriod** — orgId, name, startDate, endDate, payDate,
+  status (`OPEN|PROCESSING|APPROVED|POSTED|PAID|CLOSED`). `@@unique([orgId, startDate, endDate])`.
+- **PayrollRun** — periodId, status, totalGross, totalDeductions, totalNet,
+  journalEntryId, approvedById, postedAt.
+- **Payslip** — runId, employeeId, basic, totalAdditions, totalDeductions, netPay,
+  daysInPeriod, daysWorked, daysAbsent, unpaidLeaveDays, overtimeHours, status, paymentId.
+- **PayslipLine** — payslipId, componentId, name, kind, amount.
+- **Attendance** — orgId, employeeId, date, status (`PRESENT|ABSENT|LEAVE|HALF_DAY|LATE|
+  HOLIDAY|WEEKEND`), hoursWorked, overtimeHours, leaveTypeId, note.
+  `@@unique([employeeId, date])`.
+- **LeaveType**, **LeaveBalance**, **LeaveRequest**.
+
+### 3.9 Jobs & system
+- **Job** — orgId, code, name, partyId, status (`PLANNED|IN_PROGRESS|ON_HOLD|COMPLETED|
+  CANCELLED`), startDate, endDate, budget, description. Costs/revenue roll up from
+  `jobId` on Document, DocumentLine, Expense, JournalLine and Payslip.
+- **NumberSeries** — orgId, docType, prefix, nextNumber, padding, resetPolicy
+  (`NEVER|YEARLY|MONTHLY`), lastResetAt. `@@unique([orgId, docType])`.
+- **ExchangeRate** — orgId, fromCurrency, toCurrency, rate, date.
+- **AuditLog** — orgId, userId, action (`CREATE|UPDATE|DELETE|VOID|APPROVE|POST|LOGIN`),
+  entity, entityId, before Json, after Json, ipAddress, userAgent, createdAt.
+- **Attachment** — orgId, entity, entityId, fileName, url, mimeType, size, uploadedById.
+- **Notification** — orgId, userId, type, title, body, link, readAt.
+
+---
+
+## 4. Tenant scoping — the single chokepoint
+
+Every business table carries `organizationId`. All reads and writes go through
+`src/server/tenant.ts`:
+
+```ts
+// Resolves session → active org → member → permissions. Throws if absent.
+export async function requireTenant(): Promise<TenantContext>
+
+// Asserts module+action against the role matrix. Throws ForbiddenError.
+export async function requirePermission(module: Module, action: Action): Promise<TenantContext>
+
+// Returns { organizationId } — spread into every Prisma `where`.
+export function scope(ctx: TenantContext): { organizationId: string }
+
+// Wraps a Prisma transaction with the audit actor bound.
+export async function tenantTx<T>(ctx, fn: (tx) => Promise<T>): Promise<T>
+```
+
+Enforcement: an ESLint rule plus a Vitest guard assert that no file outside
+`src/server/` imports `lib/db` directly, so a query can never skip scoping.
+
+---
+
+## 5. Accounting engine
+
+`src/server/services/ledger.ts` is the **only** module that writes `JournalLine`.
+
+```ts
+postJournal(tx, ctx, {
+  date, source, sourceType, sourceId, memo,
+  lines: Array<{ accountId, debit?, credit?, partyId?, jobId?, taxRateId?, description? }>
+})
+```
+
+Invariants, enforced in code and covered by Vitest:
+1. `Σ debit === Σ credit` to 4 dp, else throw `UnbalancedJournalError`.
+2. A line has either a debit or a credit, never both, never neither.
+3. `date` must fall outside any `PeriodLock` and inside an `OPEN` fiscal year.
+4. Posting happens inside the caller's `$transaction` — document and journal commit together.
+5. Posted documents are never hard-deleted. `voidDocument` writes a mirror-image
+   reversing entry, reverses stock movements, and sets status `VOID`.
+
+Posting rules per document type:
+
+| Document | Debit | Credit |
+|---|---|---|
+| Invoice | AR | Sales, Output Tax |
+| Delivery Note | COGS | Inventory |
+| Return Delivery Note | Inventory | COGS |
+| Advance Invoice | AR | Customer Advances, Output Tax |
+| Refund Invoice | Sales, Output Tax | AR |
+| Bill | Inventory/Expense, Input Tax | AP |
+| GRN | Inventory | Goods Received Not Invoiced |
+| Advance Bill | Supplier Advances, Input Tax | AP |
+| Refund Bill | AP | Inventory/Expense, Input Tax |
+| Receive Payment | Bank, WHT Receivable | AR |
+| Make Payment | AP | Bank |
+| Expense | Expense, Input Tax | Bank/Cash |
+| Stock Adjustment | Inventory *or* Stock Adjustment | the other side |
+| Transfer | Bank (to) | Bank (from) |
+| Payroll post | Salaries Expense | Salaries Payable, tax/PF/loan liabilities |
+| Salary payment | Salaries Payable | Bank |
+
+**Balances, aging and every report are derived from `JournalLine`**, never from stored
+document totals. Stored totals exist only for list display and are reconciled by a
+Vitest invariant test.
+
+Costing: weighted average. `avgCost = (existingQty·avgCost + inQty·inCost) / (existingQty + inQty)`,
+recomputed per item on every inbound movement; outbound movements consume at current `avgCost`.
+
+---
+
+## 6. Permissions
+
+Modules: `dashboard, customers, suppliers, sales, purchase, bank, expense, inventory,
+items, accounts, tax, employees, payroll, jobs, reports, settings`.
+Actions: `view, create, edit, delete, approve`.
+
+A matrix in `src/lib/permissions.ts` maps role → module → actions; `MemberPermission`
+rows override it. The same matrix drives server guards *and* sidebar/button visibility,
+so UI and server can never disagree.
+
+---
+
+## 7. Shared document behaviour
+
+- **Numbering** — `numbering.ts` claims numbers with an atomic
+  `UPDATE number_series SET next_number = next_number + 1 ... RETURNING` inside the
+  document transaction. No gaps from concurrent creates.
+- **Line editor** — one `<DocumentLineTable>`: item combobox, description, qty, unit, rate,
+  discount (% or amount), tax, line total; add/remove/reorder; live subtotal, discount,
+  per-rate tax breakdown, grand total, amount in words.
+- **Conversion** — `convertDocument(fromId, toType, lineQuantities)` writes the new document,
+  `DocumentLink` rows, and bumps `qtyDelivered`/`qtyInvoiced`; the source moves to
+  `PARTIAL` or `COMPLETED` from the links, never from a flag.
+- **PDF / email / duplicate / attachments / notes / activity** are one shared
+  `DocumentActions` component across all sixteen types.
+- **List pages** — one `DataTable` with server-side search, status/date/party filters,
+  sorting, pagination, bulk actions and CSV/XLSX export.
+
+---
+
+## 8. Phases
+
+1. **Foundation** — scaffold, Prisma schema, migrations, Better Auth (signup/login/verify/
+   reset/Google), organization + COA/tax/number-series seeding, roles & permissions,
+   tenant helper, app shell (sidebar, topbar, command palette, org switcher, theme), Settings.
+2. **Ledger & masters** — Chart of Accounts tree, journal entries, opening balances,
+   fiscal year & period lock, Customers, Suppliers, Items, Units, Categories, Tax Center.
+3. **Sales** — all 8 documents, conversions, PDFs, email, list pages.
+4. **Purchase & Expense** — all 8 documents, requisition approval workflow, expenses, recurring.
+5. **Bank** — accounts, receive/make payment with allocation, transfers, cheque register,
+   reconciliation, CSV import.
+6. **Inventory** — stock on hand, warehouses, adjustments, transfers, stock ledger,
+   weighted-average costing, low-stock alerts.
+7. **Payroll** — employees, components, settings, tax slabs, periods, generation, approval,
+   GL posting, salary payments, payslip PDFs, attendance.
+8. **Job Center** — jobs, cost/revenue tagging, profitability.
+9. **Reporting** — Home, Dashboard, 25 reports, Analytical Reports, exports.
+10. **Hardening** — seed data, Vitest + Playwright suites, responsive & a11y pass,
+    README, Vercel config.
+
+Gate at every phase boundary: `npm run typecheck && npm run lint && npm run test && npm run build`,
+then a commit.
+
+---
+
+## 9. Decision Log
+
+Where the spec was silent, Ledgerly follows QuickBooks / Zoho Books / Xero convention.
+
+- **D1 — One `Document` table, not sixteen.** The sixteen sales and purchase documents share
+  a header, lines, totals, numbering, status machine, PDF and conversion graph. A single
+  table with `direction` + `type` gives one numbering service, one line editor, one PDF
+  renderer and one generic conversion engine; sixteen tables would mean sixteen copies of
+  each. Type-specific columns are nullable and guarded by Zod schemas per type.
+- **D2 — One `Party` table with `type`, surfaced as two nav items.** A real business is
+  often both customer and supplier; `BOTH` avoids duplicate records while Customers and
+  Suppliers stay separate screens.
+- **D3 — COA model is named `LedgerAccount`.** `Account` is taken by Better Auth.
+- **D4 — Weighted-average costing** (spec-mandated), applied per item across all warehouses.
+- **D5 — GRN posts to "Goods Received Not Invoiced"**, cleared by the Bill. This is the
+  standard three-way-match treatment and keeps GRN and Bill independently voidable.
+- **D6 — Advances are liabilities/assets, not income/expense.** Advance Invoice credits
+  Customer Advances; applying it to a later invoice debits Customer Advances and credits AR.
+- **D7 — Arrears documents** carry `periodFrom`/`periodTo` plus a `DocumentLink` to the
+  original document, so the back-dated charge is traceable to its period.
+- **D8 — Refund Invoice / Refund Bill are credit/debit notes.** They reverse sale and tax,
+  then either settle through a payment or sit as an applicable credit.
+- **D9 — Withholding tax** is captured on the payment, not the invoice: Pakistani practice,
+  and the amount is only known when the payer deducts it.
+- **D10 — Void, never delete.** Anything posted is reversed by a mirror journal entry.
+- **D11 — Money is `Decimal(18,4)`; quantities `Decimal(18,4)`; unit costs `Decimal(18,6)`;
+  tax rates `Decimal(9,4)`.** All arithmetic in decimal.js.
+- **D12 — Base currency PKR**, foreign-currency documents store `exchangeRate` and post to
+  the ledger in base currency.

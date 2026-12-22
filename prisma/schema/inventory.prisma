@@ -1,0 +1,193 @@
+// ---------------------------------------------------------------------------
+// Inventory — warehouses, stock levels, the stock ledger, adjustments, transfers.
+// Costing is weighted average (PLAN.md D4).
+// ---------------------------------------------------------------------------
+
+enum StockMovementType {
+  OPENING
+  PURCHASE
+  SALE
+  RETURN_IN
+  RETURN_OUT
+  ADJUSTMENT
+  TRANSFER_IN
+  TRANSFER_OUT
+}
+
+enum StockAdjustmentReason {
+  DAMAGE
+  THEFT
+  LOSS
+  EXPIRY
+  STOCK_COUNT
+  REVALUATION
+  OTHER
+}
+
+enum StockDocStatus {
+  DRAFT
+  POSTED
+  VOID
+}
+
+model Warehouse {
+  id             String   @id @default(cuid())
+  organizationId String
+  code           String
+  name           String
+  addressLine1   String?
+  city           String?
+  phone          String?
+  isDefault      Boolean  @default(false)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  stockLevels      StockLevel[]
+  stockMovements   StockMovement[]
+  documents        Document[]
+  documentLines    DocumentLine[]
+  stockAdjustments StockAdjustment[]
+  transfersFrom    StockTransfer[]   @relation("TransferFromWarehouse")
+  transfersTo      StockTransfer[]   @relation("TransferToWarehouse")
+
+  @@unique([organizationId, code])
+  @@index([organizationId, isActive])
+  @@map("warehouse")
+}
+
+/// Cached quantity per item per warehouse. Derived from StockMovement and
+/// reconciled by a Vitest invariant test.
+model StockLevel {
+  id             String  @id @default(cuid())
+  organizationId String
+  itemId         String
+  warehouseId    String
+  quantity       Decimal @default(0) @db.Decimal(18, 4)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  item         Item         @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  warehouse    Warehouse    @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+
+  @@unique([itemId, warehouseId])
+  @@index([organizationId, itemId])
+  @@index([organizationId, warehouseId])
+  @@map("stock_level")
+}
+
+/// The stock ledger: every in/out movement with a running balance.
+model StockMovement {
+  id             String            @id @default(cuid())
+  organizationId String
+  itemId         String
+  warehouseId    String
+  date           DateTime          @db.Date
+  type           StockMovementType
+  /// Signed: positive in, negative out.
+  quantity       Decimal           @db.Decimal(18, 4)
+  unitCost       Decimal           @default(0) @db.Decimal(18, 6)
+  value          Decimal           @default(0) @db.Decimal(18, 4)
+  runningQty     Decimal           @default(0) @db.Decimal(18, 4)
+  runningValue   Decimal           @default(0) @db.Decimal(18, 4)
+  sourceType     String?
+  sourceId       String?
+  sourceLineId   String?
+  note           String?
+  createdAt      DateTime          @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  item         Item         @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  warehouse    Warehouse    @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, itemId, date])
+  @@index([organizationId, warehouseId, date])
+  @@index([organizationId, sourceType, sourceId])
+  @@index([organizationId, date])
+  @@map("stock_movement")
+}
+
+model StockAdjustment {
+  id             String                @id @default(cuid())
+  organizationId String
+  number         String
+  date           DateTime              @db.Date
+  warehouseId    String
+  reason         StockAdjustmentReason @default(STOCK_COUNT)
+  status         StockDocStatus        @default(DRAFT)
+  note           String?
+  totalValue     Decimal               @default(0) @db.Decimal(18, 4)
+  journalEntryId String?
+  voidedAt       DateTime?
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  warehouse    Warehouse     @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  journalEntry JournalEntry? @relation(fields: [journalEntryId], references: [id], onDelete: SetNull)
+  lines        StockAdjustmentLine[]
+
+  @@unique([organizationId, number])
+  @@index([organizationId, date])
+  @@map("stock_adjustment")
+}
+
+model StockAdjustmentLine {
+  id                String  @id @default(cuid())
+  stockAdjustmentId String
+  itemId            String
+  lineNo            Int
+  /// Signed change in quantity.
+  quantity          Decimal @db.Decimal(18, 4)
+  unitCost          Decimal @default(0) @db.Decimal(18, 6)
+  value             Decimal @default(0) @db.Decimal(18, 4)
+  note              String?
+
+  stockAdjustment StockAdjustment @relation(fields: [stockAdjustmentId], references: [id], onDelete: Cascade)
+  item            Item            @relation(fields: [itemId], references: [id], onDelete: Restrict)
+
+  @@unique([stockAdjustmentId, lineNo])
+  @@map("stock_adjustment_line")
+}
+
+model StockTransfer {
+  id              String         @id @default(cuid())
+  organizationId  String
+  number          String
+  date            DateTime       @db.Date
+  fromWarehouseId String
+  toWarehouseId   String
+  status          StockDocStatus @default(DRAFT)
+  note            String?
+  totalValue      Decimal        @default(0) @db.Decimal(18, 4)
+  journalEntryId  String?
+  voidedAt        DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  organization  Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  fromWarehouse Warehouse     @relation("TransferFromWarehouse", fields: [fromWarehouseId], references: [id], onDelete: Restrict)
+  toWarehouse   Warehouse     @relation("TransferToWarehouse", fields: [toWarehouseId], references: [id], onDelete: Restrict)
+  journalEntry  JournalEntry? @relation(fields: [journalEntryId], references: [id], onDelete: SetNull)
+  lines         StockTransferLine[]
+
+  @@unique([organizationId, number])
+  @@index([organizationId, date])
+  @@map("stock_transfer")
+}
+
+model StockTransferLine {
+  id              String  @id @default(cuid())
+  stockTransferId String
+  itemId          String
+  lineNo          Int
+  quantity        Decimal @db.Decimal(18, 4)
+  unitCost        Decimal @default(0) @db.Decimal(18, 6)
+  value           Decimal @default(0) @db.Decimal(18, 4)
+
+  stockTransfer StockTransfer @relation(fields: [stockTransferId], references: [id], onDelete: Cascade)
+  item          Item          @relation(fields: [itemId], references: [id], onDelete: Restrict)
+
+  @@unique([stockTransferId, lineNo])
+  @@map("stock_transfer_line")
+}

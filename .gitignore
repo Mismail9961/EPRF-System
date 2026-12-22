@@ -1,0 +1,23 @@
+node_modules/
+.next/
+out/
+build/
+dist/
+coverage/
+.env
+.env.local
+.env*.local
+*.log
+npm-debug.log*
+.DS_Store
+.vercel
+.turbo
+/playwright-report/
+/test-results/
+/blob-report/
+.playwright/
+*.tsbuildinfo
+next-env.d.ts
+
+# Prisma 7 generates TypeScript client sources; `npm run build` regenerates them.
+/src/generated/

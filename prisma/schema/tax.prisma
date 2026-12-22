@@ -1,0 +1,98 @@
+// ---------------------------------------------------------------------------
+// Tax Center — rates, groups and filing periods.
+// ---------------------------------------------------------------------------
+
+enum TaxKind {
+  SALES
+  WITHHOLDING
+  OTHER
+}
+
+enum TaxFilingStatus {
+  OPEN
+  FILED
+  PAID
+}
+
+model TaxRate {
+  id              String   @id @default(cuid())
+  organizationId  String
+  name            String
+  /// Percentage, e.g. 18.0000 for 18%.
+  rate            Decimal  @db.Decimal(9, 4)
+  kind            TaxKind  @default(SALES)
+  isCompound      Boolean  @default(false)
+  outputAccountId String?
+  inputAccountId  String?
+  isDefault       Boolean  @default(false)
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  outputAccount LedgerAccount? @relation("TaxOutputAccount", fields: [outputAccountId], references: [id], onDelete: SetNull)
+  inputAccount  LedgerAccount? @relation("TaxInputAccount", fields: [inputAccountId], references: [id], onDelete: SetNull)
+
+  itemsSales    Item[]         @relation("ItemSalesTax")
+  itemsPurchase Item[]         @relation("ItemPurchaseTax")
+  documentLines DocumentLine[]
+  journalLines  JournalLine[]
+  expenses      Expense[]
+  recurringExpenses RecurringExpense[]
+  groupMembers  TaxGroupRate[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId, isActive, kind])
+  @@map("tax_rate")
+}
+
+model TaxGroup {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+
+  organization Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  rates        TaxGroupRate[]
+
+  @@unique([organizationId, name])
+  @@map("tax_group")
+}
+
+model TaxGroupRate {
+  id         String @id @default(cuid())
+  taxGroupId String
+  taxRateId  String
+  /// Application order; compound rates apply to the running total.
+  sequence   Int    @default(0)
+
+  taxGroup TaxGroup @relation(fields: [taxGroupId], references: [id], onDelete: Cascade)
+  taxRate  TaxRate  @relation(fields: [taxRateId], references: [id], onDelete: Cascade)
+
+  @@unique([taxGroupId, taxRateId])
+  @@map("tax_group_rate")
+}
+
+model TaxFilingPeriod {
+  id             String          @id @default(cuid())
+  organizationId String
+  name           String
+  startDate      DateTime        @db.Date
+  endDate        DateTime        @db.Date
+  status         TaxFilingStatus @default(OPEN)
+  outputTotal    Decimal         @default(0) @db.Decimal(18, 4)
+  inputTotal     Decimal         @default(0) @db.Decimal(18, 4)
+  netPayable     Decimal         @default(0) @db.Decimal(18, 4)
+  filedAt        DateTime?
+  paidAt         DateTime?
+  reference      String?
+  note           String?
+  createdAt      DateTime        @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, name])
+  @@index([organizationId, startDate, endDate])
+  @@map("tax_filing_period")
+}
