@@ -22,7 +22,7 @@ function LogoField({ disabled }: { disabled: boolean }) {
           onChange={(url) => setValue("logo", url, { shouldDirty: true })}
         />
       )}
-      <p className="text-muted-foreground text-xs">Printed on invoices, statements and payslips. PNG, JPG, WebP or SVG up to 5 MB.</p>
+      <p className="text-muted-foreground text-xs">Use a picture under 4 MB. PNG or JPG is best: WebP and SVG logos may not print on invoices, statements and payslips.</p>
     </div>
   );
 }

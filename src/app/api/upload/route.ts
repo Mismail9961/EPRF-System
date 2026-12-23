@@ -2,11 +2,11 @@ import { type NextRequest, NextResponse } from "next/server";
 import { put } from "@vercel/blob";
 
 import { isAppError } from "@/lib/errors";
+import { MAX_UPLOAD_BYTES, TOO_LARGE } from "@/lib/upload-limits";
 import { requireTenant } from "@/server/tenant";
 
 export const dynamic = "force-dynamic";
 
-const MAX_BYTES = 5 * 1024 * 1024;
 const KINDS = ["logo", "attachment", "receipt", "item-image"] as const;
 const ALLOWED: Record<(typeof KINDS)[number], RegExp> = {
   logo: /^image\/(png|jpeg|webp|svg\+xml)$/,
@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
 
     if (!(file instanceof File)) return NextResponse.json({ error: "Choose a file to upload." }, { status: 400 });
     if (!KINDS.includes(kind)) return NextResponse.json({ error: "Unknown upload type." }, { status: 400 });
-    if (file.size > MAX_BYTES) return NextResponse.json({ error: "Files must be 5 MB or smaller." }, { status: 413 });
+    if (file.size > MAX_UPLOAD_BYTES) return NextResponse.json({ error: TOO_LARGE }, { status: 413 });
     if (!ALLOWED[kind].test(file.type)) {
       return NextResponse.json({ error: "That file type is not allowed here." }, { status: 415 });
     }

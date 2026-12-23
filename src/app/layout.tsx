@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Geist, Geist_Mono } from "next/font/google";
 
+import { NavigationNudge } from "@/components/layout/navigation-nudge";
 import { AppProviders } from "@/components/providers/app-providers";
 
 import "./globals.css";
@@ -53,6 +54,7 @@ export default function RootLayout({
     >
       <body className="font-sans antialiased">
         <AppProviders>{children}</AppProviders>
+        <NavigationNudge />
       </body>
     </html>
   );

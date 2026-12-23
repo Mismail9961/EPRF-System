@@ -26,6 +26,7 @@ function ImageField() {
     <div className="space-y-2 sm:col-span-2">
       <p className="text-sm font-medium">Image</p>
       <ImageUpload kind="item-image" label="Item image" value={watch("imageUrl")} onChange={(url) => setValue("imageUrl", url, { shouldDirty: true })} />
+      <p className="text-muted-foreground text-xs">Use a picture under 4 MB: PNG, JPG or WebP.</p>
     </div>
   );
 }

@@ -80,7 +80,8 @@ function ReceiptField() {
           {busy ? "Uploading…" : "Attach receipt"}
         </Button>
       )}
-      <input ref={input} type="file" accept="image/*,application/pdf" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => void pick(e.target.files?.[0])} />
+      <input ref={input} type="file" accept="image/png,image/jpeg,image/webp,application/pdf" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => void pick(e.target.files?.[0])} />
+      {url ? null : <p className="text-muted-foreground text-xs">Use a file under 4 MB: PDF, PNG, JPG or WebP.</p>}
     </div>
   );
 }

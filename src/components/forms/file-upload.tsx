@@ -5,6 +5,8 @@ import { Loader2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { shrinkImage } from "@/lib/shrink-image";
+import { MAX_UPLOAD_BYTES, TOO_LARGE } from "@/lib/upload-limits";
 
 export interface UploadedFile {
   url: string;
@@ -14,12 +16,15 @@ export interface UploadedFile {
 }
 
 export async function uploadFile(file: File, kind: "logo" | "attachment" | "receipt" | "item-image"): Promise<UploadedFile> {
+  const small = await shrinkImage(file, kind === "logo" || kind === "item-image");
+  if (small.size > MAX_UPLOAD_BYTES) throw new Error(TOO_LARGE);
   const body = new FormData();
-  body.set("file", file);
+  body.set("file", small);
   body.set("kind", kind);
   const res = await fetch("/api/upload", { method: "POST", body }).catch(() => Response.json({ error: "Could not reach Ledgerly. Check your connection and try again." }, { status: 503 }));
-  const json = (await res.json()) as UploadedFile & { error?: string };
-  if (!res.ok) throw new Error(json.error ?? "Upload failed.");
+  // The host answers in plain text when it refuses a request before the app sees it.
+  const json = (await res.json().catch(() => null)) as (UploadedFile & { error?: string }) | null;
+  if (!res.ok || !json) throw new Error(json?.error ?? (res.status === 413 ? TOO_LARGE : "Upload failed. Please try again."));
   return json;
 }
 
