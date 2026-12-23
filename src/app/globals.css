@@ -54,6 +54,9 @@
   --chart-3: oklch(0.769 0.166 70.08);
   --chart-4: oklch(0.627 0.265 303.9);
   --chart-5: oklch(0.645 0.246 16.439);
+  /* Income vs expenses pair, checked for colour-blind separation and 3:1 contrast on the card. */
+  --chart-income: oklch(0.56 0.11 184);
+  --chart-expense: oklch(0.58 0.22 304);
 
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.141 0.005 285.823);
@@ -108,6 +111,8 @@
   --chart-3: oklch(0.828 0.189 84.429);
   --chart-4: oklch(0.714 0.203 305.504);
   --chart-5: oklch(0.704 0.191 22.216);
+  --chart-income: oklch(0.66 0.12 183);
+  --chart-expense: oklch(0.65 0.19 305);
 
   --sidebar: oklch(0.21 0.006 285.885);
   --sidebar-foreground: oklch(0.985 0 0);
@@ -155,6 +160,8 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-chart-income: var(--chart-income);
+  --color-chart-expense: var(--chart-expense);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
