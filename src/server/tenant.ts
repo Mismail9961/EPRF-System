@@ -40,10 +40,12 @@ export interface TenantContext {
   permissions: ReadonlySet<string>;
 }
 
+/** The session, looked up once per request however many callers ask. */
+export const getSession = cache(async () => auth.api.getSession({ headers: await headers() }));
+
 /** Resolves the signed-in user and their active organization. Null when absent. */
 export const getTenant = cache(async (): Promise<TenantContext | null> => {
-  const requestHeaders = await headers();
-  const session = await auth.api.getSession({ headers: requestHeaders });
+  const session = await getSession();
   if (!session?.user) return null;
 
   const activeOrganizationId = session.session.activeOrganizationId ?? null;
@@ -95,9 +97,8 @@ export const getTenant = cache(async (): Promise<TenantContext | null> => {
 
 /** For Server Components: redirects instead of throwing. */
 export async function requireTenantPage(): Promise<TenantContext> {
-  const requestHeaders = await headers();
-  const session = await auth.api.getSession({ headers: requestHeaders });
-  if (!session?.user) redirect("/login");
+  const session = await getSession();
+  if (!session?.user) redirect("/login?expired=1");
 
   const ctx = await getTenant();
   if (!ctx) redirect("/onboarding");
@@ -157,8 +158,7 @@ export function hasPermission(
 
 /** Every organization the signed-in user belongs to, for the company switcher. */
 export const listUserOrganizations = cache(async () => {
-  const requestHeaders = await headers();
-  const session = await auth.api.getSession({ headers: requestHeaders });
+  const session = await getSession();
   if (!session?.user) return [];
 
   const members = await db.member.findMany({

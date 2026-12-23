@@ -34,6 +34,7 @@ import {
   isActivePath,
 } from "@/lib/navigation";
 import type { NavEntry } from "@/lib/navigation";
+import { usePrefetchIntent } from "@/lib/use-prefetch-intent";
 
 export interface SidebarProps {
   /** `module:action` strings from the server's permission matrix. */
@@ -67,6 +68,8 @@ export function AppSidebar({ permissions, organizationName }: SidebarProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [granted],
   );
+
+  const intent = usePrefetchIntent();
 
   const closeOnMobile = () => {
     if (isMobile) setOpenMobile(false);
@@ -103,7 +106,7 @@ export function AppSidebar({ permissions, organizationName }: SidebarProps) {
                         isActive={active}
                         tooltip={entry.title}
                       >
-                        <Link href={entry.href} onClick={closeOnMobile}>
+                        <Link href={entry.href} onClick={closeOnMobile} {...intent(entry.href)}>
                           <entry.icon aria-hidden="true" />
                           <span>{entry.title}</span>
                         </Link>
@@ -144,7 +147,7 @@ export function AppSidebar({ permissions, organizationName }: SidebarProps) {
                                 asChild
                                 isActive={item.href === activeHref}
                               >
-                                <Link href={item.href} onClick={closeOnMobile}>
+                                <Link href={item.href} onClick={closeOnMobile} {...intent(item.href)}>
                                   <span>{item.title}</span>
                                 </Link>
                               </SidebarMenuSubButton>
@@ -170,7 +173,7 @@ export function AppSidebar({ permissions, organizationName }: SidebarProps) {
                 isActive={isActivePath(pathname, SETTINGS_ENTRY.href)}
                 tooltip={SETTINGS_ENTRY.title}
               >
-                <Link href={SETTINGS_ENTRY.href} onClick={closeOnMobile}>
+                <Link href={SETTINGS_ENTRY.href} onClick={closeOnMobile} {...intent(SETTINGS_ENTRY.href)}>
                   <SETTINGS_ENTRY.icon aria-hidden="true" />
                   <span>{SETTINGS_ENTRY.title}</span>
                 </Link>

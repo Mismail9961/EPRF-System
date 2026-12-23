@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Confirm your email" };
 export default async function VerifyEmailPage() {
   const session = await auth.api.getSession({ headers: await headers() });
 
-  if (!session?.user) redirect("/login");
+  if (!session?.user) redirect("/login?expired=1");
   if (session.user.emailVerified) redirect("/home");
 
   return (

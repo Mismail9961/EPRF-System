@@ -5,7 +5,7 @@ import { BarChart3 } from "lucide-react";
 import { Panel, Stat } from "@/components/common/display";
 import { EmptyState, PageHeader, PageShell } from "@/components/layout/page-header";
 import { RankedBars } from "@/components/reports/ranked-bars";
-import { TrendChart } from "@/components/reports/trend-chart";
+import { TrendChart } from "@/components/reports/trend-chart-lazy";
 import { topWithRest } from "@/lib/analytics";
 import { formatters } from "@/lib/format";
 import { type Decimal, sum, toNumber } from "@/lib/money";

@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import type { z } from "zod";
 
 import type { ActionResult } from "@/lib/errors";
+import { reach } from "@/lib/reach";
 
 /**
  * React Hook Form wired to a server action through the module's shared Zod
@@ -40,7 +41,7 @@ export function useActionForm<S extends z.ZodType<FieldValues, FieldValues>, R>(
 
   const onSubmit = form.handleSubmit(async (values) => {
     setFormError(null);
-    const result = await action(values as z.input<S>);
+    const result = await reach(action(values as z.input<S>));
     if (!result.ok) {
       setFormError(result.error);
       for (const [field, messages] of Object.entries(result.fieldErrors ?? {})) {

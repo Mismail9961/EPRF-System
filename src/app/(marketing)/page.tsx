@@ -1,6 +1,4 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
 
 import { Closing, SiteFooter } from "@/components/marketing/closing";
 import { Faq } from "@/components/marketing/faq";
@@ -10,7 +8,6 @@ import { Modules } from "@/components/marketing/modules";
 import { Reports } from "@/components/marketing/reports";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { Workflow } from "@/components/marketing/workflow";
-import { auth } from "@/server/auth";
 
 export const metadata: Metadata = {
   title: { absolute: "Ledgerly" },
@@ -18,10 +15,8 @@ export const metadata: Metadata = {
     "Quotations, invoices, bills, stock and payroll, all posted to one double-entry ledger that always balances.",
 };
 
-export default async function LandingPage() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (session?.user) redirect("/home");
-
+/** Static. A signed-in visitor is sent to /home by the middleware. */
+export default function LandingPage() {
   return (
     <div className="flex min-h-svh flex-col">
       <a

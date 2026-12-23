@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { acceptInvitationAction } from "@/server/actions/invitations";
 
 import { FormError } from "./form-error";
+import { reach } from "@/lib/reach";
 
 export function AcceptInvitationButton({ invitationId, company }: { invitationId: string; company: string }) {
   const router = useRouter();
@@ -22,7 +23,7 @@ export function AcceptInvitationButton({ invitationId, company }: { invitationId
         disabled={pending}
         onClick={() =>
           start(async () => {
-            const result = await acceptInvitationAction({ invitationId });
+            const result = await reach(acceptInvitationAction({ invitationId }));
             if (!result.ok) {
               setError(result.error);
               return;

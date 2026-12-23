@@ -1,6 +1,11 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { getSessionCookie } from "better-auth/cookies";
 
+import { safeNext } from "@/lib/next-path";
+
+/** Pages for people who are not signed in. They are static, so this is where a signed-in visitor is sent on. */
+const PUBLIC = new Set(["/", "/login", "/signup"]);
+
 /**
  * Gate on the presence of a session cookie only — the Edge runtime cannot
  * reach the database. Real authorisation happens in `requireTenantPage()` and
@@ -8,6 +13,20 @@ import { getSessionCookie } from "better-auth/cookies";
  */
 export function middleware(request: NextRequest) {
   const sessionCookie = getSessionCookie(request);
+
+  if (PUBLIC.has(request.nextUrl.pathname)) {
+    if (!sessionCookie) return NextResponse.next();
+    // The server found the cookie no longer opens a session. Drop it, or the
+    // visitor would bounce between here and /home.
+    if (request.nextUrl.searchParams.has("expired")) {
+      const response = NextResponse.next();
+      for (const { name } of request.cookies.getAll()) {
+        if (/^(__Secure-)?better-auth\./.test(name)) response.cookies.set(name, "", { path: "/", maxAge: 0, secure: name.startsWith("__Secure-") });
+      }
+      return response;
+    }
+    return NextResponse.redirect(new URL(safeNext(request.nextUrl.searchParams.get("next")), request.url));
+  }
 
   if (!sessionCookie) {
     const loginUrl = new URL("/login", request.url);
@@ -21,6 +40,9 @@ export function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
+    "/",
+    "/login",
+    "/signup",
     "/home/:path*",
     "/dashboard/:path*",
     "/customers/:path*",
@@ -39,6 +61,7 @@ export const config = {
     "/reports/:path*",
     "/analytics/:path*",
     "/settings/:path*",
+    "/profile/:path*",
     "/onboarding/:path*",
   ],
 };

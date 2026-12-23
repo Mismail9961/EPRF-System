@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Set up your company" };
 
 export default async function OnboardingPage() {
   const session = await auth.api.getSession({ headers: await headers() });
-  if (!session?.user) redirect("/login");
+  if (!session?.user) redirect("/login?expired=1");
 
   const tenant = await getTenant();
   if (tenant) redirect("/home");

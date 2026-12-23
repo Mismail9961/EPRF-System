@@ -8,6 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { formatDate } from "@/lib/dates";
 import { D, formatMoney } from "@/lib/money";
 import { setCleared } from "@/server/actions/bank";
+import { reach } from "@/lib/reach";
 
 export interface WorkspaceTxn {
   id: string;
@@ -64,7 +65,7 @@ export function ReconcileWorkspace({ reconciliationId, editable, transactions, o
     if (!editable || ids.length === 0) return;
     startTransition(async () => {
       setTicked({ ids, on });
-      const result = await setCleared({ reconciliationId, transactionIds: ids, cleared: on });
+      const result = await reach(setCleared({ reconciliationId, transactionIds: ids, cleared: on }));
       if (!result.ok) toast.error(result.error);
       router.refresh();
     });

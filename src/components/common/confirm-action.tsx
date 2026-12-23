@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { ActionResult } from "@/lib/errors";
+import { reach } from "@/lib/reach";
 
 type ButtonProps = React.ComponentProps<typeof Button>;
 
@@ -69,7 +70,7 @@ export function ConfirmAction<I extends object, R>({
 
   function run() {
     startTransition(async () => {
-      const result = await action({ ...input, ...(requireReason ? { reason } : {}) } as I);
+      const result = await reach(action({ ...input, ...(requireReason ? { reason } : {}) } as I));
       if (!result.ok) {
         toast.error(result.error);
         return;

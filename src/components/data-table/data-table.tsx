@@ -23,12 +23,14 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { ActionResult } from "@/lib/errors";
+import { usePrefetchIntent } from "@/lib/use-prefetch-intent";
 import { cn } from "@/lib/utils";
 
 import { BulkBar, type BulkAction } from "./bulk-bar";
 import { DataTablePagination } from "./pagination";
 import { type FilterDef, DataTableToolbar } from "./toolbar";
 import { useUrlState } from "./use-url-state";
+import { reach } from "@/lib/reach";
 
 export interface DataColumn {
   key: string;
@@ -142,7 +144,7 @@ export function DataTable({
 
   function runBulk(action: BulkAction) {
     startTransition(async () => {
-      const result = await action.run({ ids: selectedIds });
+      const result = await reach(action.run({ ids: selectedIds }));
       if (result.ok) {
         toast.success(action.successMessage ?? "Done.");
         setSelection({});
@@ -159,6 +161,7 @@ export function DataTable({
   }
 
   const colByKey = new Map(columns.map((c) => [c.key, c]));
+  const intent = usePrefetchIntent();
   const titleKey = columns.find((c) => c.mobile === "title")?.key ?? columns[0]?.key;
   const subtitleKey = columns.find((c) => c.mobile === "subtitle")?.key;
   // The cell that links to the record, so rows open from the keyboard too. If the title column is hidden, the first data column takes over.
@@ -247,6 +250,7 @@ export function DataTable({
                     key={row.id}
                     data-state={row.getIsSelected() ? "selected" : undefined}
                     className={cn(row.original.href && "cursor-pointer")}
+                    {...(row.original.href ? intent(row.original.href) : {})}
                     onClick={(e) => {
                       if (!row.original.href) return;
                       const target = e.target as HTMLElement;
@@ -267,7 +271,7 @@ export function DataTable({
                           )}
                         >
                           {row.original.href && cell.column.id === linkKey(row.getVisibleCells()) ? (
-                            <Link href={row.original.href} className="focus-visible:ring-ring/60 rounded-sm hover:underline focus-visible:ring-2 focus-visible:outline-none">
+                            <Link href={row.original.href} prefetch={false} className="focus-visible:ring-ring/60 rounded-sm hover:underline focus-visible:ring-2 focus-visible:outline-none">
                               {flexRender(cell.column.columnDef.cell, cell.getContext())}
                             </Link>
                           ) : (

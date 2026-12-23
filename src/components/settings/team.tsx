@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ROLE_DESCRIPTIONS, ROLE_LABELS, type Role } from "@/lib/permissions";
 import { inviteSchema } from "@/lib/validations/settings";
 import { changeMemberRole, inviteMember } from "@/server/actions/settings";
+import { reach } from "@/lib/reach";
 
 export function InviteDialog({ roles }: { roles: readonly Role[] }) {
   return (
@@ -47,7 +48,7 @@ export function RoleSelect({ memberId, role, roles, disabled }: { memberId: stri
       disabled={disabled || pending}
       onValueChange={(value) =>
         start(async () => {
-          const result = await changeMemberRole({ memberId, role: value });
+          const result = await reach(changeMemberRole({ memberId, role: value }));
           if (!result.ok) toast.error(result.error);
           else toast.success(`Role changed to ${ROLE_LABELS[value as Role]}.`);
           router.refresh();

@@ -5,15 +5,16 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
+import { safeNext } from "@/lib/next-path";
 
-export function GoogleButton({ next = "/home" }: { next?: string }) {
+export function GoogleButton() {
   const [loading, setLoading] = useState(false);
 
   async function handleClick() {
     setLoading(true);
     const { error } = await authClient.signIn.social({
       provider: "google",
-      callbackURL: next,
+      callbackURL: safeNext(new URLSearchParams(window.location.search).get("next")),
     });
     if (error) {
       setLoading(false);

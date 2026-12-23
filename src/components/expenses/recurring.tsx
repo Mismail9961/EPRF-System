@@ -11,6 +11,7 @@ import { FormDialog } from "@/components/forms/form-dialog";
 import { Button } from "@/components/ui/button";
 import { FREQUENCY_LABELS, RECURRENCE_FREQUENCIES, type RecurringExpenseInput, recurringExpenseSchema } from "@/lib/validations/expenses";
 import { deleteRecurringExpense, runDueRecurringExpenses, saveRecurringExpense, setRecurringExpenseActive } from "@/server/actions/expenses";
+import { reach } from "@/lib/reach";
 
 export interface RecurringOptions {
   banks: Option[];
@@ -109,7 +110,7 @@ export function RunDueButton({ dueCount }: { dueCount: number }) {
   const [pending, start] = useTransition();
   const run = () =>
     start(async () => {
-      const result = await runDueRecurringExpenses({});
+      const result = await reach(runDueRecurringExpenses({}));
       if (!result.ok) {
         toast.error(result.error);
         return;

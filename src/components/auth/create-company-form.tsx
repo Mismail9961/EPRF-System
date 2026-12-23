@@ -30,6 +30,7 @@ import {
   createOrganizationSchema,
 } from "@/lib/validations/auth";
 import { createCompanyAction } from "@/server/actions/auth";
+import { reach } from "@/lib/reach";
 
 export function CreateCompanyForm({
   redirectTo = "/home",
@@ -48,7 +49,7 @@ export function CreateCompanyForm({
 
   async function onSubmit(values: CreateOrganizationInput) {
     setFormError(null);
-    const result = await createCompanyAction(values);
+    const result = await reach(createCompanyAction(values));
 
     if (!result.ok) {
       setFormError(result.error);

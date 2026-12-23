@@ -4,7 +4,8 @@ import { LayoutDashboard } from "lucide-react";
 
 import { Stat } from "@/components/common/display";
 import { type AgingRow, AgingCard } from "@/components/dashboard/aging-card";
-import { type IncomeExpenseRow, IncomeExpenseChart } from "@/components/dashboard/income-expense-chart";
+import type { IncomeExpenseRow } from "@/components/dashboard/income-expense-chart";
+import { IncomeExpenseChart } from "@/components/dashboard/income-expense-chart-lazy";
 import { EmptyState, PageHeader, PageShell } from "@/components/layout/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { todayIn } from "@/lib/dashboard";

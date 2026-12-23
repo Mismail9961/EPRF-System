@@ -1,11 +1,11 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { Building2, Check, ChevronsUpDown, Plus } from "lucide-react";
 import { toast } from "sonner";
 
-import { CreateCompanyForm } from "@/components/auth/create-company-form";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -25,6 +25,10 @@ import {
 import { ROLE_LABELS, type Role } from "@/lib/permissions";
 import { switchCompanyAction } from "@/server/actions/auth";
 import { cn } from "@/lib/utils";
+import { reach } from "@/lib/reach";
+
+// Rarely opened, and it brings the form and validation libraries with it.
+const CreateCompanyForm = dynamic(() => import("@/components/auth/create-company-form").then((m) => m.CreateCompanyForm), { ssr: false });
 
 export interface OrgSummary {
   id: string;
@@ -50,7 +54,7 @@ export function OrgSwitcher({
   function switchTo(organizationId: string) {
     if (organizationId === activeId) return;
     startTransition(async () => {
-      const result = await switchCompanyAction(organizationId);
+      const result = await reach(switchCompanyAction(organizationId));
       if (!result.ok) {
         toast.error(result.error);
         return;

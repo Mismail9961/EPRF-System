@@ -10,13 +10,14 @@ import type { Option } from "@/components/forms/fields";
 import { Button } from "@/components/ui/button";
 import type { ActionResult } from "@/lib/errors";
 import { matchStatementLine, unmatchStatementLine } from "@/server/actions/bank";
+import { reach } from "@/lib/reach";
 
 function useRun() {
   const router = useRouter();
   const [pending, start] = useTransition();
   const run = (fn: () => Promise<ActionResult<unknown>>, done: string) =>
     start(async () => {
-      const r = await fn();
+      const r = await reach(fn());
       if (!r.ok) toast.error(r.error);
       else {
         toast.success(done);

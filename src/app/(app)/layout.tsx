@@ -1,11 +1,8 @@
-import { headers } from "next/headers";
-
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { Topbar } from "@/components/layout/topbar";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
-import { auth } from "@/server/auth";
 import { recentNotifications } from "@/server/services/notifications";
-import { listUserOrganizations, requireTenantPage } from "@/server/tenant";
+import { getSession, listUserOrganizations, requireTenantPage } from "@/server/tenant";
 
 export default async function AppLayout({
   children,
@@ -14,7 +11,7 @@ export default async function AppLayout({
   const [organizations, notifications, session] = await Promise.all([
     listUserOrganizations(),
     recentNotifications(ctx),
-    auth.api.getSession({ headers: await headers() }),
+    getSession(),
   ]);
 
   const permissions = [...ctx.permissions];

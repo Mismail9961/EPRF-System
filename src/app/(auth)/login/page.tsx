@@ -1,25 +1,13 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
-import { headers } from "next/headers";
 
 import { LoginForm } from "@/components/auth/login-form";
-import { auth } from "@/server/auth";
 
 export const metadata: Metadata = { title: "Sign in" };
 
-export default async function LoginPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ next?: string }>;
-}) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  const { next } = await searchParams;
-
-  if (session?.user) redirect(next && next.startsWith("/") ? next : "/home");
-
+/** Static. A signed-in visitor is sent on by the middleware; the form reads `?next=` when it is used. */
+export default function LoginPage() {
   return (
     <LoginForm
-      next={next && next.startsWith("/") ? next : "/home"}
       googleEnabled={Boolean(
         process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET,
       )}

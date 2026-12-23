@@ -11,6 +11,7 @@ import { useActionForm } from "@/components/forms/use-action-form";
 import { Button } from "@/components/ui/button";
 import { oneOffSchema, runPayrollSchema } from "@/lib/validations/payroll";
 import { addOneOff, generateRun, setPayslipJob } from "@/server/actions/payroll";
+import { reach } from "@/lib/reach";
 
 export function GenerateRunForm({ periods }: { periods: Option[] }) {
   const { form, onSubmit, formError } = useActionForm({
@@ -64,7 +65,7 @@ export function PayslipJobSelect({ runId, payslipId, employee, jobId, jobs }: { 
       onChange={(e) => {
         const next = e.target.value;
         start(async () => {
-          const result = await setPayslipJob({ id: runId, payslipId, jobId: next });
+          const result = await reach(setPayslipJob({ id: runId, payslipId, jobId: next }));
           if (result.ok) toast.success("Job saved.");
           else toast.error(result.error);
           router.refresh();

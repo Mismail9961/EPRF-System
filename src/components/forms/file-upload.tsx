@@ -17,7 +17,7 @@ export async function uploadFile(file: File, kind: "logo" | "attachment" | "rece
   const body = new FormData();
   body.set("file", file);
   body.set("kind", kind);
-  const res = await fetch("/api/upload", { method: "POST", body });
+  const res = await fetch("/api/upload", { method: "POST", body }).catch(() => Response.json({ error: "Could not reach Ledgerly. Check your connection and try again." }, { status: 503 }));
   const json = (await res.json()) as UploadedFile & { error?: string };
   if (!res.ok) throw new Error(json.error ?? "Upload failed.");
   return json;

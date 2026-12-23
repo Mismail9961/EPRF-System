@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { ATTENDANCE_LABELS, ATTENDANCE_STATUSES, type AttendanceInput } from "@/lib/validations/payroll";
 import { saveAttendance } from "@/server/actions/payroll";
+import { reach } from "@/lib/reach";
 
 type Status = AttendanceInput["rows"][number]["status"];
 
@@ -56,7 +57,7 @@ export function AttendanceSheet({ date, rows: initial, leaveTypes, readOnly }: {
     }
     setError(null);
     start(async () => {
-      const result = await saveAttendance({ date, rows: rows.map(({ employeeId, status, overtimeHours, leaveTypeId, note }) => ({ employeeId, status, overtimeHours, leaveTypeId, note })) });
+      const result = await reach(saveAttendance({ date, rows: rows.map(({ employeeId, status, overtimeHours, leaveTypeId, note }) => ({ employeeId, status, overtimeHours, leaveTypeId, note })) }));
       if (!result.ok) {
         setError(result.error);
         return;

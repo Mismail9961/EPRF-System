@@ -17,7 +17,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { authClient } from "@/lib/auth-client";
 import { ROLE_LABELS, type Role } from "@/lib/permissions";
 
 function initials(name: string): string {
@@ -49,6 +48,7 @@ export function UserMenu({
 
   function signOut() {
     startTransition(async () => {
+      const { authClient } = await import("@/lib/auth-client");
       const { error } = await authClient.signOut();
       if (error) {
         toast.error(error.message ?? "Could not sign you out.");
@@ -99,7 +99,7 @@ export function UserMenu({
         <DropdownMenuSeparator />
 
         <DropdownMenuItem asChild>
-          <Link href="/settings/profile">
+          <Link href="/profile">
             <UserRound aria-hidden="true" />
             My profile
           </Link>

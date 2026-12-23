@@ -61,6 +61,19 @@ export const resetPasswordSchema = z
   });
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 
+export const profileSchema = signUpSchema.pick({ name: true });
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, "Enter your current password."),
+    newPassword: passwordSchema,
+    confirmPassword: z.string(),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    message: "The two passwords do not match.",
+    path: ["confirmPassword"],
+  });
+
 export const createOrganizationSchema = z.object({
   companyName: z.string().trim().min(2, "Enter your company name.").max(120),
   country: z.enum(COUNTRY_CODES as [string, ...string[]]),

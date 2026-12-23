@@ -32,6 +32,7 @@ import {
 import { COUNTRIES, CURRENCIES, countryByCode } from "@/lib/countries";
 import { type SignUpInput, signUpSchema } from "@/lib/validations/auth";
 import { signUpAction } from "@/server/actions/auth";
+import { reach } from "@/lib/reach";
 
 export function SignUpForm({ googleEnabled }: { googleEnabled: boolean }) {
   const router = useRouter();
@@ -53,7 +54,7 @@ export function SignUpForm({ googleEnabled }: { googleEnabled: boolean }) {
 
   async function onSubmit(values: SignUpInput) {
     setFormError(null);
-    const result = await signUpAction(values);
+    const result = await reach(signUpAction(values));
 
     if (!result.ok) {
       setFormError(result.error);
@@ -261,7 +262,7 @@ export function SignUpForm({ googleEnabled }: { googleEnabled: boolean }) {
               </span>
             </div>
           </div>
-          <GoogleButton next="/onboarding" />
+          <GoogleButton />
         </>
       ) : null}
 

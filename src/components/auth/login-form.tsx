@@ -22,13 +22,12 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
+import { safeNext } from "@/lib/next-path";
 import { type SignInInput, signInSchema } from "@/lib/validations/auth";
 
 export function LoginForm({
-  next = "/home",
   googleEnabled,
 }: {
-  next?: string;
   googleEnabled: boolean;
 }) {
   const router = useRouter();
@@ -56,7 +55,7 @@ export function LoginForm({
       return;
     }
 
-    router.push(next);
+    router.push(safeNext(new URLSearchParams(window.location.search).get("next")));
     router.refresh();
   }
 
@@ -164,7 +163,7 @@ export function LoginForm({
               </span>
             </div>
           </div>
-          <GoogleButton next={next} />
+          <GoogleButton />
         </>
       ) : null}
 
