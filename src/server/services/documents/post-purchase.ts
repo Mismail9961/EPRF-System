@@ -28,7 +28,6 @@ export interface PurchaseDocForPosting {
     taxAmount: { toString(): string };
     warehouseId: string | null;
     ledgerAccountId: string | null;
-    jobId: string | null;
     item: { id: string; type: string; expenseAccountId: string | null; inventoryAccountId: string | null } | null;
     taxRate: { id: string; inputAccountId: string | null } | null;
     linksTo: { fromLineId: string | null; fromLine: { unitCost: { toString(): string } } | null; fromDocument: { type: string } }[];
@@ -63,13 +62,13 @@ export async function postPurchase(tx: Tx, ctx: TenantContext, doc: PurchaseDocF
     if (doc.type === "GOODS_RECEIVED_NOTE" && stocked && warehouseId) {
       const moved = await recordMovement(tx, ctx, { itemId: item.id, warehouseId, date: doc.date, type: "PURCHASE", direction: "in", quantity: qty, unitCost, sourceType: doc.type, sourceId: doc.id, sourceLineId: line.id, note: doc.number });
       await tx.documentLine.update({ where: { id: line.id }, data: { unitCost: moved.unitCost.toFixed(6) } });
-      stock.push({ debitAccountId: inventoryAccount, creditAccountId: GRNI, value: moved.value, jobId: line.jobId });
+      stock.push({ debitAccountId: inventoryAccount, creditAccountId: GRNI, value: moved.value });
       continue;
     }
     if (doc.type === "RETURN_GOODS_RECEIVED_NOTE" && stocked && warehouseId) {
       const moved = await recordMovement(tx, ctx, { itemId: item.id, warehouseId, date: doc.date, type: "RETURN_OUT", direction: "out", quantity: qty, sourceType: doc.type, sourceId: doc.id, sourceLineId: line.id, note: doc.number });
       await tx.documentLine.update({ where: { id: line.id }, data: { unitCost: moved.unitCost.toFixed(6) } });
-      stock.push({ debitAccountId: GRNI, creditAccountId: inventoryAccount, value: moved.value, jobId: line.jobId });
+      stock.push({ debitAccountId: GRNI, creditAccountId: inventoryAccount, value: moved.value });
       continue;
     }
 
@@ -86,19 +85,19 @@ export async function postPurchase(tx: Tx, ctx: TenantContext, doc: PurchaseDocF
       if (stockQty.greaterThan(0)) {
         const moved = await recordMovement(tx, ctx, { itemId: item.id, warehouseId, date: doc.date, type: "PURCHASE", direction: "in", quantity: stockQty, unitCost, sourceType: doc.type, sourceId: doc.id, sourceLineId: line.id, note: doc.number });
         await tx.documentLine.update({ where: { id: line.id }, data: { unitCost: moved.unitCost.toFixed(6), qtyDelivered: toDbString(stockQty) } });
-        charges.push({ accountId: inventoryAccount, amount: moved.value, jobId: line.jobId });
+        charges.push({ accountId: inventoryAccount, amount: moved.value });
         // What the costing engine did not value: rounding on a full receipt,
         // the already-received part (GRNI) on a partial one.
         const rest = lineBase.minus(toLedger(moved.value));
-        if (!rest.isZero()) charges.push({ accountId: stockQty.equals(qty) ? acc.ROUNDING : GRNI, amount: rest, jobId: line.jobId });
+        if (!rest.isZero()) charges.push({ accountId: stockQty.equals(qty) ? acc.ROUNDING : GRNI, amount: rest });
       } else {
-        charges.push({ accountId: GRNI, amount: lineBase, jobId: line.jobId });
+        charges.push({ accountId: GRNI, amount: lineBase });
       }
     } else if (doc.type === "REFUND_BILL" && stocked) {
       // Goods go back on a return GRN, which debits GRNI; the debit note credits it.
-      charges.push({ accountId: GRNI, amount: lineBase, jobId: line.jobId });
+      charges.push({ accountId: GRNI, amount: lineBase });
     } else {
-      charges.push({ accountId: costAccount, amount: lineBase, jobId: line.jobId });
+      charges.push({ accountId: costAccount, amount: lineBase });
     }
 
     if (cfg.tax && line.taxRate && !D(line.taxAmount.toString()).isZero()) {

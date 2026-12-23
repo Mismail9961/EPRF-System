@@ -6,7 +6,6 @@ import { type DocTypeConfig, configFor, isMeasure } from "@/lib/documents/config
 import { NotFoundError } from "@/lib/errors";
 import { type ListParams, dateRange, paginate } from "@/lib/list-params";
 import { D } from "@/lib/money";
-import { jobOptions } from "@/server/services/jobs/options";
 import { type TenantContext, scope } from "@/server/tenant";
 
 import { openAmount } from "./links";
@@ -69,7 +68,6 @@ export async function getDocument(ctx: TenantContext, id: string) {
     include: {
       party: { select: { id: true, name: true, code: true, email: true, phone: true, ntn: true, strn: true, billingAddress: true, shippingAddress: true, type: true } },
       warehouse: { select: { id: true, name: true } },
-      job: { select: { id: true, code: true, name: true } },
       createdBy: { select: { name: true } },
       approvedBy: { select: { name: true } },
       journalEntry: { select: { id: true, entryNo: true } },
@@ -78,7 +76,6 @@ export async function getDocument(ctx: TenantContext, id: string) {
         include: {
           item: { select: { id: true, name: true, sku: true, type: true } },
           unit: { select: { symbol: true } },
-          job: { select: { id: true, code: true, name: true } },
           taxRate: { select: { id: true, name: true, rate: true } },
           linksTo: { select: { fromLineId: true }, take: 1 },
         },
@@ -104,7 +101,7 @@ export async function documentActivity(ctx: TenantContext, id: string) {
 }
 
 export async function documentFormOptions(ctx: TenantContext, cfg: DocTypeConfig) {
-  const [parties, items, taxRates, units, warehouses, org, accounts, jobs] = await Promise.all([
+  const [parties, items, taxRates, units, warehouses, org, accounts] = await Promise.all([
     db.party.findMany({
       where: { ...scope(ctx), isActive: true, type: { in: cfg.direction === "SALES" ? ["CUSTOMER", "BOTH"] : ["SUPPLIER", "BOTH"] } },
       orderBy: { name: "asc" },
@@ -122,10 +119,8 @@ export async function documentFormOptions(ctx: TenantContext, cfg: DocTypeConfig
     cfg.priced && !cfg.itemsOnly
       ? db.ledgerAccount.findMany({ where: { ...scope(ctx), isActive: true, type: { in: lineAccountTypes(cfg) } }, orderBy: { code: "asc" }, select: { id: true, code: true, name: true } })
       : Promise.resolve([]),
-    jobOptions(ctx),
   ]);
   return {
-    jobs,
     parties: parties.map((p) => ({ id: p.id, name: p.name, code: p.code, email: p.email, currency: p.currency, termDays: p.paymentTerm?.days ?? null })),
     items: items.map((i) => ({
       id: i.id,
@@ -190,7 +185,6 @@ export async function conversionSource(ctx: TenantContext, target: DocTypeConfig
               discountType: priceFrom?.discountType ?? ("PERCENT" as const),
               discountValue: priceFrom && !D(priceFrom.discountValue).isZero() ? D(priceFrom.discountValue).toString() : "",
               taxRateId: (priceFrom ? priceFrom.taxRateId : itemTax) ?? "",
-              jobId: l.jobId && l.jobId !== src.jobId ? l.jobId : "",
             };
           })
           .filter((l) => D(l.quantity).greaterThan(0));

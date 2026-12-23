@@ -3,7 +3,7 @@
 import { useFieldArray, useFormContext, useWatch } from "react-hook-form";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 
-import { Combobox, type Option } from "@/components/forms/fields";
+import { Combobox } from "@/components/forms/fields";
 import { Button } from "@/components/ui/button";
 import { D, amountInWords, calculateDocumentTotals, calculateLine, formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -15,8 +15,6 @@ export interface LineOptions {
   units: { id: string; symbol: string }[];
   /** Accounts a line without an item can post to. Empty: no picker. */
   accounts: { id: string; label: string }[];
-  /** Empty: the company has no jobs, so no picker. */
-  jobs: Option[];
 }
 
 
@@ -111,12 +109,6 @@ export function LineEditor({ options, priced, tax, itemsOnly, currency, decimals
                         </select>
                         <LineError index={i} field="accountId" />
                       </>
-                    ) : null}
-                    {options.jobs.length > 0 ? (
-                      <select {...register(`lines.${i}.jobId`)} aria-label={`Line ${i + 1} job`} className={cn(cell, "text-muted-foreground mt-1.5")}>
-                        <option value="">Job: same as document</option>
-                        {options.jobs.map((j) => <option key={j.value} value={j.value}>Job: {j.label}</option>)}
-                      </select>
                     ) : null}
                   </td>
                   <td className="px-2 py-2">

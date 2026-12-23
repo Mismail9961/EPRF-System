@@ -7,7 +7,7 @@ import { requireTenant, scope } from "@/server/tenant";
 
 export interface SearchHit {
   id: string;
-  group: "Customers" | "Suppliers" | "Items" | "Jobs" | "Documents";
+  group: "Customers" | "Suppliers" | "Items" | "Documents";
   title: string;
   subtitle?: string;
   href: string;
@@ -79,11 +79,6 @@ export async function globalSearch(
           href: `${isSupplier ? "/suppliers" : "/customers"}/${party.id}`,
         });
       }
-    }
-
-    if (can(ctx.permissions, "jobs", "view")) {
-      const jobs = await db.job.findMany({ where: { ...where, OR: [{ name: contains }, { code: contains }] }, select: { id: true, code: true, name: true }, take: 5, orderBy: { code: "desc" } });
-      for (const job of jobs) hits.push({ id: job.id, group: "Jobs", title: job.name, subtitle: job.code, href: `/jobs/${job.id}` });
     }
 
     if (can(ctx.permissions, "items", "view")) {

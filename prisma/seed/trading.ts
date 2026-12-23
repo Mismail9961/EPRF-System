@@ -43,10 +43,10 @@ export async function trade(ctx: TenantContext, m: Masters, today: Date, log: (s
 
   const onHand = async (k: number) => D((await db.stockLevel.aggregate({ where: { organizationId: ctx.organizationId, itemId: m.items[k]! }, _sum: { quantity: true } }))._sum.quantity ?? 0).toNumber();
   const line = (item: number, qty: number, rate: number, extra: Partial<DocumentLineInput> = {}): DocumentLineInput => ({ ...EMPTY_LINE, itemId: m.items[item]!, description: ITEMS[item]!.name, quantity: String(qty), rate: String(rate), taxRateId: m.tax, ...extra });
-  const document = (type: string, partyId: string, date: string, lines: DocumentLineInput[], extra: { due?: number; jobId?: string; approve?: boolean; fromDocumentId?: string } = {}) =>
+  const document = (type: string, partyId: string, date: string, lines: DocumentLineInput[], extra: { due?: number; approve?: boolean; fromDocumentId?: string } = {}) =>
     saveDocument(ctx, {
       id: "", type, fromDocumentId: extra.fromDocumentId ?? "", partyId, date, dueDate: extra.due === undefined ? "" : addDays(date, extra.due), validUntil: "", periodFrom: "", periodTo: "", reference: "",
-      warehouseId: m.warehouse, jobId: extra.jobId ?? "", currency: ctx.baseCurrency, exchangeRate: "1", notes: "", internalNotes: "", terms: "", lines, approve: extra.approve ?? true,
+      warehouseId: m.warehouse, currency: ctx.baseCurrency, exchangeRate: "1", notes: "", internalNotes: "", terms: "", lines, approve: extra.approve ?? true,
     });
   const settle = async (direction: "RECEIVE" | "PAY", id: string, date: string, share: number, withhold = false) => {
     const doc = await db.document.findFirstOrThrow({ where: { id, organizationId: ctx.organizationId } });
@@ -98,7 +98,7 @@ export async function trade(ctx: TenantContext, m: Masters, today: Date, log: (s
           if (qty > 0) lines.push(line(k, qty, ITEMS[k]!.sale, n % 4 === 0 ? { discountType: "PERCENT", discountValue: "5" } : {}));
         }
         if (service || !lines.length) lines.push(line(8, 1, ITEMS[8]!.sale));
-        const invoice = await document("INVOICE", m.customers[customer]!, date, lines, { due: 30, jobId: customer === 3 ? m.jobs[0] : customer === 5 ? m.jobs[1] : "" });
+        const invoice = await document("INVOICE", m.customers[customer]!, date, lines, { due: 30 });
         at(addDays(date, late), 3, () => settle("RECEIVE", invoice.id, addDays(date, late), partial ? 0.5 : 1, customer === 4));
       });
     }
@@ -106,9 +106,9 @@ export async function trade(ctx: TenantContext, m: Masters, today: Date, log: (s
 
     for (const [code, amount, d, description] of MONTHLY_EXPENSES) {
       const varied = code === "6200" ? amount : amount + rnd.int(-4, 6) * 500;
-      at(day(d), 4, () => createExpense(ctx, { date: day(d), bankAccountId: m.bank, expenseAccountId: m.account(code), amount: String(varied), taxRateId: "", jobId: "", partyId: "", reference: "", description, receiptUrl: "" }));
+      at(day(d), 4, () => createExpense(ctx, { date: day(d), bankAccountId: m.bank, expenseAccountId: m.account(code), amount: String(varied), taxRateId: "", partyId: "", reference: "", description, receiptUrl: "" }));
     }
-    at(day(10), 4, () => createExpense(ctx, { date: day(10), bankAccountId: m.cash, expenseAccountId: m.account("6300"), amount: String(4_000 + rnd.int(0, 6) * 250), taxRateId: "", jobId: "", partyId: "", reference: "", description: "Tea, cleaning and small supplies", receiptUrl: "" }));
+    at(day(10), 4, () => createExpense(ctx, { date: day(10), bankAccountId: m.cash, expenseAccountId: m.account("6300"), amount: String(4_000 + rnd.int(0, 6) * 250), taxRateId: "", partyId: "", reference: "", description: "Tea, cleaning and small supplies", receiptUrl: "" }));
 
     // One absence and one evening of overtime, then the month's payroll.
     const weekday = (d: number) => {

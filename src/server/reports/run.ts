@@ -41,7 +41,6 @@ const RUNNERS: Record<string, ReportRunner> = {
   "loan-balances": people.loanBalancesReport,
   "sales-tax": people.salesTaxReport,
   "withholding-tax": people.withholdingTaxReport,
-  "job-profitability": people.jobProfitabilityReport,
 };
 
 export const canSeeReport = (ctx: TenantContext, r: ReportMeta) => can(ctx.permissions, "reports", "view") && can(ctx.permissions, r.module, "view");

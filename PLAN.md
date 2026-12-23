@@ -370,7 +370,7 @@ so UI and server can never disagree.
    weighted-average costing, low-stock alerts.
 7. **Payroll** — employees, components, settings, tax slabs, periods, generation, approval,
    GL posting, salary payments, payslip PDFs, attendance.
-8. **Job Center** — jobs, cost/revenue tagging, profitability.
+8. **Job Center** — removed, see D42.
 9. **Reporting** — Home, Dashboard, 25 reports, Analytical Reports, exports.
 10. **Hardening** — seed data, Vitest + Playwright suites, responsive & a11y pass,
     README, Vercel config.
@@ -553,7 +553,7 @@ Where the spec was silent, Ledgerly follows QuickBooks / Zoho Books / Xero conve
   Absence Deduction) are matched by the names they are provisioned with. Approving leave
   writes LEAVE attendance, skipping weekly off days inferred from working days per month;
   leave taken is counted from attendance, so `LeaveBalance.used` is not written.
-- **D37 — Jobs.** A document's job is the default for its lines and a line can name
+- **D37 — Jobs (removed, see D42).** A document's job is the default for its lines and a line can name
   another; a line cannot opt out when the document has one. The job is copied to every
   income and cost line it posts. Stock bought for a job costs the job when it is issued,
   not when it is bought. A completed job can still be tagged (late bills), a cancelled one
@@ -576,3 +576,6 @@ Where the spec was silent, Ledgerly follows QuickBooks / Zoho Books / Xero conve
 - **D41 — Demo data goes through the services.** `npm run seed` posts six months of trading
   in date order with the functions the app uses, only ever adds a company, and prints a
   random password unless one is given.
+- **D42 — The Job Center is removed.** Its pages, pickers, report, search, export and
+  permission are gone and nothing sets `jobId` any more. The `job` table and the `jobId`
+  columns stay in the schema, unused, so no migration was needed and nothing was dropped.

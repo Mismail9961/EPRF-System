@@ -13,8 +13,6 @@ import type { JournalLineInput } from "@/server/services/ledger";
  */
 export interface PostingSlip {
   employeeId: string;
-  /** Job the employee worked on this period: the pay cost is charged to it. */
-  jobId?: string | null;
   netPay: Numericish;
   lines: { role: LineRole; kind: "ADDITION" | "DEDUCTION"; amount: Numericish; ledgerAccountId?: string | null }[];
 }
@@ -29,10 +27,10 @@ export interface PayrollAccounts {
 
 export function buildPayrollLines(input: { memo: string; slips: PostingSlip[]; accounts: PayrollAccounts }): JournalLineInput[] {
   const { accounts: acc } = input;
-  // Key: account|employee|job → signed amount (debit positive).
+  // Key: account|employee → signed amount (debit positive).
   const sums = new Map<string, Decimal>();
-  const add = (accountId: string, employeeId: string, signed: Decimal, jobId = "") => {
-    const k = `${accountId}|${employeeId}|${jobId}`;
+  const add = (accountId: string, employeeId: string, signed: Decimal) => {
+    const k = `${accountId}|${employeeId}`;
     sums.set(k, (sums.get(k) ?? D(0)).plus(signed));
   };
   for (const slip of input.slips) {
@@ -41,15 +39,15 @@ export function buildPayrollLines(input: { memo: string; slips: PostingSlip[]; a
       if (amount.isZero()) continue;
       // The account fixed on the line when it was calculated wins; otherwise the role decides.
       const account = l.ledgerAccountId ?? (l.role === "tax" ? acc.tax : l.role === "pf" ? acc.pf : l.role === "loan" ? acc.loan : acc.expense);
-      add(account, slip.employeeId, l.kind === "ADDITION" ? amount : amount.negated(), slip.jobId ?? "");
+      add(account, slip.employeeId, l.kind === "ADDITION" ? amount : amount.negated());
     }
     add(acc.payable, slip.employeeId, toLedger(slip.netPay).negated());
   }
   const out: JournalLineInput[] = [];
   for (const [k, v] of sums) {
     if (v.isZero()) continue;
-    const [accountId, employeeId, jobId] = k.split("|") as [string, string, string];
-    out.push({ accountId, employeeId, jobId: jobId || null, ...(v.isPositive() ? { debit: toDbString(v) } : { credit: toDbString(v.abs()) }), description: input.memo });
+    const [accountId, employeeId] = k.split("|") as [string, string];
+    out.push({ accountId, employeeId, ...(v.isPositive() ? { debit: toDbString(v) } : { credit: toDbString(v.abs()) }), description: input.memo });
   }
   return out;
 }

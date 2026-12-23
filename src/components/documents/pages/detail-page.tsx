@@ -4,7 +4,6 @@ import { Wallet } from "lucide-react";
 
 import { DetailList, Panel, Stat } from "@/components/common/display";
 import { StatusBadge } from "@/components/common/status-badge";
-import { JobLink } from "@/components/jobs/job-link";
 import { ApplyCreditDialog } from "@/components/documents/apply-credit-dialog";
 import { DocumentActions, type DocumentActionHandlers } from "@/components/documents/document-actions";
 import { PageHeader, PageShell } from "@/components/layout/page-header";
@@ -135,7 +134,6 @@ export async function DocumentDetailPage({
               { label: "Reference", value: doc.reference ?? "—" },
               ...(doc.periodFrom && doc.periodTo ? [{ label: "Period", value: `${f.date(doc.periodFrom)} to ${f.date(doc.periodTo)}` }] : []),
               ...(doc.warehouse ? [{ label: "Warehouse", value: doc.warehouse.name }] : []),
-              ...(doc.job ? [{ label: "Job", value: <JobLink job={doc.job} ctx={ctx} /> }] : []),
               ...(doc.currency !== ctx.baseCurrency ? [{ label: "Currency", value: `${doc.currency} at ${D(doc.exchangeRate).toString()}` }] : []),
               { label: "Created by", value: doc.createdBy?.name ?? "—" },
               ...(doc.approvedBy ? [{ label: "Approved", value: `${doc.approvedBy.name}, ${f.dateTime(doc.approvedAt)}` }] : []),
@@ -201,7 +199,6 @@ export async function DocumentDetailPage({
                   <TableCell className="whitespace-pre-line">
                     {l.item ? <Link className="font-medium hover:underline" href={`/items/${l.item.id}`}>{l.description.split("\n")[0]}</Link> : <span className="font-medium">{l.description.split("\n")[0]}</span>}
                     {l.description.includes("\n") ? <span className="text-muted-foreground block text-xs">{l.description.split("\n").slice(1).join("\n")}</span> : null}
-                    {l.job && l.job.id !== doc.jobId ? <span className="text-muted-foreground block text-xs">Job <JobLink job={l.job} ctx={ctx} /></span> : null}
                   </TableCell>
                   <TableCell className="tabular text-right whitespace-nowrap">{f.qty(l.quantity)} {l.unit?.symbol ?? ""}</TableCell>
                   {showDelivered && live ? <TableCell className="tabular text-right">{f.qty(l.qtyDelivered)}</TableCell> : null}

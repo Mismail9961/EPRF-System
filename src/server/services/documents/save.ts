@@ -68,7 +68,6 @@ async function header(tx: Tx, ctx: TenantContext, cfg: DocTypeConfig, input: Doc
       periodTo: cfg.period ? parseOptionalDate(input.periodTo) : null,
       reference: nullable(input.reference),
       warehouseId,
-      jobId: nullable(input.jobId),
       currency: input.currency,
       exchangeRate,
       notes: nullable(input.notes),
@@ -97,7 +96,6 @@ async function writeLines(tx: Tx, ctx: TenantContext, documentId: string, fromDo
         taxRateId: l.taxRateId,
         taxAmount: l.taxAmount,
         lineTotal: l.lineTotal,
-        jobId: l.jobId,
       },
     });
     if (fromDocumentId && l.fromLineId) {
@@ -114,7 +112,7 @@ export async function saveDocument(ctx: TenantContext, input: DocumentInput) {
   return db.$transaction(async (tx) => {
     const from = await assertSource(tx, ctx, cfg, input);
     const { party, data } = await header(tx, ctx, cfg, input);
-    const { lines, totals } = await priceLines(tx, ctx, cfg, input.lines, nullable(input.jobId));
+    const { lines, totals } = await priceLines(tx, ctx, cfg, input.lines);
 
     let doc;
     if (input.id) {

@@ -20,11 +20,10 @@ export async function POST(request: NextRequest) {
   try {
     const ctx = await requireTenant();
 
-    if (!process.env.BLOB_READ_WRITE_TOKEN) {
-      return NextResponse.json(
-        { error: "File storage is not configured. Add BLOB_READ_WRITE_TOKEN to the environment to enable uploads." },
-        { status: 503 },
-      );
+    // A connected Vercel Blob store sets one of these: a token, or an id used with Vercel's own sign-in.
+    if (!process.env.BLOB_READ_WRITE_TOKEN && !process.env.BLOB_STORE_ID) {
+      console.error("[upload] No file storage: connect a public Vercel Blob store, or set BLOB_READ_WRITE_TOKEN.");
+      return NextResponse.json({ error: "File uploads are not available yet. You can save without a file and add it later." }, { status: 503 });
     }
 
     const form = await request.formData();

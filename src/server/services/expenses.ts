@@ -11,7 +11,6 @@ import type { ExpenseInput, RecurringExpenseInput } from "@/lib/validations/expe
 import { recordAudit } from "@/server/audit";
 import { buildExpenseLines } from "@/server/posting/expense";
 import { postJournal, reverseJournal, systemAccountId } from "@/server/services/ledger";
-import { assertJobs, jobOptions } from "@/server/services/jobs/options";
 import { nextNumber } from "@/server/services/numbering";
 import { type TenantContext, scope } from "@/server/tenant";
 
@@ -64,7 +63,6 @@ export async function getExpense(ctx: TenantContext, id: string) {
       expenseAccount: { select: { id: true, code: true, name: true } },
       taxRate: { select: { name: true, rate: true } },
       party: { select: { id: true, name: true } },
-      job: { select: { id: true, code: true, name: true } },
       journalEntry: { select: { id: true, entryNo: true, reversedBy: { select: { id: true, entryNo: true } } } },
       recurring: { select: { id: true, name: true } },
     },
@@ -75,15 +73,13 @@ export async function getExpense(ctx: TenantContext, id: string) {
 
 /** Pickers for the expense and recurring-expense forms. */
 export async function expenseFormOptions(ctx: TenantContext) {
-  const [banks, accounts, taxRates, suppliers, jobs] = await Promise.all([
+  const [banks, accounts, taxRates, suppliers] = await Promise.all([
     db.bankAccount.findMany({ where: { ...scope(ctx), isActive: true, currency: ctx.baseCurrency }, orderBy: [{ isDefault: "desc" }, { name: "asc" }], select: { id: true, name: true, kind: true, currency: true } }),
     db.ledgerAccount.findMany({ where: { ...scope(ctx), isActive: true, type: "EXPENSE" }, orderBy: { code: "asc" }, select: { id: true, code: true, name: true } }),
     db.taxRate.findMany({ where: { ...scope(ctx), isActive: true, kind: { not: "WITHHOLDING" } }, orderBy: { rate: "asc" }, select: { id: true, name: true, rate: true } }),
     db.party.findMany({ where: { ...scope(ctx), isActive: true, type: { in: ["SUPPLIER", "BOTH"] } }, orderBy: { name: "asc" }, select: { id: true, name: true, code: true } }),
-    jobOptions(ctx),
   ]);
   return {
-    jobs,
     // Expenses post in base currency, so only base-currency accounts are offered.
     banks: banks.map((b) => ({ value: b.id, label: b.name, hint: b.kind === "CASH" ? "Cash" : undefined })),
     accounts: accounts.map((a) => ({ value: a.id, label: `${a.code} ${a.name}` })),
@@ -99,7 +95,6 @@ interface ExpenseData {
   amount: string;
   taxRateId: string | null;
   partyId: string | null;
-  jobId: string | null;
   reference: string | null;
   description: string | null;
   receiptUrl: string | null;
@@ -108,7 +103,6 @@ interface ExpenseData {
 
 /** Create and post one expense inside the caller's transaction. */
 async function postExpenseInTx(tx: Tx, ctx: TenantContext, data: ExpenseData) {
-  await assertJobs(tx, ctx, [data.jobId]);
   const [bank, account, taxRate, party] = await Promise.all([
     tx.bankAccount.findFirst({ where: { id: data.bankAccountId, ...scope(ctx) }, select: { id: true, name: true, isActive: true, currency: true, ledgerAccountId: true } }),
     tx.ledgerAccount.findFirst({ where: { id: data.expenseAccountId, ...scope(ctx) }, select: { id: true, type: true, isActive: true } }),
@@ -137,7 +131,6 @@ async function postExpenseInTx(tx: Tx, ctx: TenantContext, data: ExpenseData) {
       bankAccountId: bank.id,
       expenseAccountId: account.id,
       partyId: data.partyId,
-      jobId: data.jobId,
       amount: toDbString(amount),
       taxRateId: taxRate?.id ?? null,
       taxAmount: toDbString(taxAmount),
@@ -163,7 +156,6 @@ async function postExpenseInTx(tx: Tx, ctx: TenantContext, data: ExpenseData) {
       tax: taxRate && taxAccount ? { taxRateId: taxRate.id, accountId: taxAccount, amount: taxAmount } : null,
       partyId: data.partyId,
       description: data.description,
-      jobId: data.jobId,
     }),
   });
   await tx.expense.update({ where: { id: expense.id }, data: { journalEntryId: posted.id } });
@@ -180,7 +172,6 @@ export async function createExpense(ctx: TenantContext, input: ExpenseInput) {
       amount: decimalString(input.amount),
       taxRateId: nullable(input.taxRateId),
       partyId: nullable(input.partyId),
-      jobId: nullable(input.jobId),
       reference: nullable(input.reference),
       description: nullable(input.description),
       receiptUrl: nullable(input.receiptUrl),
@@ -235,10 +226,8 @@ export async function saveRecurringExpense(ctx: TenantContext, input: RecurringE
       expenseAccountId: account.id,
       amount: toDbString(toMoney(decimalString(input.amount))),
       taxRateId: nullable(input.taxRateId),
-      jobId: nullable(input.jobId),
       description: nullable(input.description),
     };
-    await assertJobs(tx, ctx, [data.jobId]);
     if (!input.id) {
       const created = await tx.recurringExpense.create({ data: { ...scope(ctx), ...data, nextRunDate: startDate } });
       await recordAudit(ctx, { action: "CREATE", entity: "RecurringExpense", entityId: created.id, after: data, summary: `Created recurring expense ${input.name}` }, tx);
@@ -293,7 +282,6 @@ export async function runDueRecurringExpenses(ctx: TenantContext, today: Date) {
             amount: r.amount.toString(),
             taxRateId: r.taxRateId,
             partyId: null,
-            jobId: r.jobId,
             reference: r.name,
             description: r.description ?? r.name,
             receiptUrl: null,

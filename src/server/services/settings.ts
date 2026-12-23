@@ -212,8 +212,11 @@ export async function clearPeriodLock(ctx: TenantContext) {
 // Document numbering
 // ---------------------------------------------------------------------------
 
+/** Companies created while the Job Center existed still have its number series. */
+const RETIRED_SERIES = "JOB";
+
 export function listNumberSeries(ctx: TenantContext) {
-  return db.numberSeries.findMany({ where: scope(ctx), orderBy: { docType: "asc" } });
+  return db.numberSeries.findMany({ where: { ...scope(ctx), docType: { not: RETIRED_SERIES } }, orderBy: { docType: "asc" } });
 }
 
 export async function updateNumberSeries(ctx: TenantContext, input: NumberSeriesInput) {

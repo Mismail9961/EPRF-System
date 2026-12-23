@@ -31,7 +31,6 @@ export const MODULES = [
   "tax",
   "employees",
   "payroll",
-  "jobs",
   "reports",
   "settings",
   "users",
@@ -76,7 +75,6 @@ export const MODULE_LABELS: Record<Module, string> = {
   tax: "Tax Center",
   employees: "Employees",
   payroll: "Payroll",
-  jobs: "Job Center",
   reports: "Reports",
   settings: "Settings",
   users: "Users & Roles",
@@ -118,7 +116,6 @@ export const PERMISSION_MATRIX: Matrix = {
     tax: ALL,
     employees: VIEW,
     payroll: VIEW,
-    jobs: CRU,
     reports: VIEW,
     settings: VIEW,
     audit: VIEW,
@@ -132,7 +129,6 @@ export const PERMISSION_MATRIX: Matrix = {
     bank: VIEW,
     inventory: VIEW,
     items: VIEW,
-    jobs: VIEW,
     reports: VIEW,
   },
 
@@ -145,7 +141,6 @@ export const PERMISSION_MATRIX: Matrix = {
     bank: VIEW,
     inventory: CRU,
     items: CRU,
-    jobs: VIEW,
     reports: VIEW,
   },
 
@@ -154,7 +149,6 @@ export const PERMISSION_MATRIX: Matrix = {
     dashboard: VIEW,
     employees: ALL,
     payroll: ALL,
-    jobs: VIEW,
     reports: VIEW,
   },
 

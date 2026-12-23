@@ -5,7 +5,6 @@ import { db } from "@/lib/db";
 import { saveBankAccount } from "@/server/services/bank/accounts";
 import { createItem } from "@/server/services/items";
 import { createManualJournal } from "@/server/services/journals";
-import { saveJob } from "@/server/services/jobs/jobs";
 import { saveParty } from "@/server/services/parties";
 import { saveEmployee } from "@/server/services/payroll/employees";
 import { saveOrgUnit } from "@/server/services/payroll/setup";
@@ -78,10 +77,6 @@ export async function buildMasters(ctx: TenantContext, start: string) {
     employees.push(id);
   }
 
-  const jobs: string[] = [];
-  for (const [name, customer, budget] of [["School computer lab", 3, "1200000"], ["Clinic network upgrade", 5, "600000"]] as const) {
-    jobs.push((await saveJob(ctx, { id: "", code: "", name, partyId: customers[customer]!, status: "IN_PROGRESS", startDate: start, endDate: "", budget, description: "" })).id);
-  }
-  return { account, tax: tax.id, wht, warehouse: warehouse.id, bank: bank.id, cash: cash.id, customers, suppliers, items, employees, jobs };
+  return { account, tax: tax.id, wht, warehouse: warehouse.id, bank: bank.id, cash: cash.id, customers, suppliers, items, employees };
 }
 export type Masters = Awaited<ReturnType<typeof buildMasters>>;

@@ -13,8 +13,6 @@ export interface RevenueLine {
   accountId: string;
   /** Line amount after discount, before tax. */
   amount: Numericish;
-  /** Job this revenue belongs to; lines for different jobs stay separate. */
-  jobId?: string | null;
 }
 
 export interface TaxLine {
@@ -29,7 +27,6 @@ export interface CostLine {
   /** Base-currency value of the stock movement (already in base: it comes from costing). */
   value: Numericish;
   description?: string;
-  jobId?: string | null;
 }
 
 export interface SalesPostingInput {
@@ -63,37 +60,37 @@ export function buildSalesLines(input: SalesPostingInput): JournalLineInput[] {
 
   // Customer side: revenue and tax, converted, grouped by account.
   const revenue = grouped(
-    (input.revenue ?? []).map((r) => {
-      const accountId = input.type === "REFUND_INVOICE" ? input.accounts.salesReturns : input.type === "ADVANCE_INVOICE" ? input.accounts.customerAdvances : r.accountId;
-      const jobId = r.jobId ?? null;
-      return { key: `${accountId}:${jobId ?? ""}`, accountId, jobId, amount: base(r.amount, rate) };
-    }),
+    (input.revenue ?? []).map((r) => ({
+      key: input.type === "REFUND_INVOICE" ? input.accounts.salesReturns : input.type === "ADVANCE_INVOICE" ? input.accounts.customerAdvances : r.accountId,
+      accountId: input.type === "REFUND_INVOICE" ? input.accounts.salesReturns : input.type === "ADVANCE_INVOICE" ? input.accounts.customerAdvances : r.accountId,
+      amount: base(r.amount, rate),
+    })),
   );
   const tax = grouped((input.tax ?? []).map((t) => ({ key: `${t.accountId}:${t.taxRateId}`, accountId: t.accountId, taxRateId: t.taxRateId, amount: base(t.amount, rate) })));
   const receivable = toLedger([...revenue, ...tax].reduce((a, r) => a.plus(r.amount), D(0)));
 
   if (input.type === "INVOICE" || input.type === "ARREARS_INVOICE" || input.type === "ADVANCE_INVOICE") {
     if (!receivable.isZero()) lines.push({ accountId: input.accounts.receivable, debit: toDbString(receivable), partyId: input.partyId, description: memo });
-    for (const r of revenue) lines.push({ accountId: r.accountId, credit: toDbString(r.amount), description: memo, jobId: r.jobId });
+    for (const r of revenue) lines.push({ accountId: r.accountId, credit: toDbString(r.amount), description: memo });
     for (const t of tax) lines.push({ accountId: t.accountId, credit: toDbString(t.amount), taxRateId: t.taxRateId, description: memo });
   } else if (input.type === "REFUND_INVOICE") {
-    for (const r of revenue) lines.push({ accountId: r.accountId, debit: toDbString(r.amount), description: memo, jobId: r.jobId });
+    for (const r of revenue) lines.push({ accountId: r.accountId, debit: toDbString(r.amount), description: memo });
     for (const t of tax) lines.push({ accountId: t.accountId, debit: toDbString(t.amount), taxRateId: t.taxRateId, description: memo });
     if (!receivable.isZero()) lines.push({ accountId: input.accounts.receivable, credit: toDbString(receivable), partyId: input.partyId, description: memo });
   }
 
   // Stock side: cost of sales out (invoices, delivery notes) or back in (returns).
-  const cost = grouped((input.cost ?? []).map((c) => ({ key: `${c.cogsAccountId}:${c.inventoryAccountId}:${c.jobId ?? ""}`, jobId: c.jobId ?? null, cogsAccountId: c.cogsAccountId, inventoryAccountId: c.inventoryAccountId, amount: toLedger(c.value) })));
+  const cost = grouped((input.cost ?? []).map((c) => ({ key: `${c.cogsAccountId}:${c.inventoryAccountId}`, cogsAccountId: c.cogsAccountId, inventoryAccountId: c.inventoryAccountId, amount: toLedger(c.value) })));
   const inbound = input.type === "RETURN_DELIVERY_NOTE";
   for (const c of cost) {
     const amount = toDbString(c.amount);
     lines.push(
       inbound
-        ? { accountId: c.inventoryAccountId, debit: amount, description: `${memo} stock returned`, jobId: c.jobId }
-        : { accountId: c.cogsAccountId, debit: amount, description: `${memo} cost of sales`, jobId: c.jobId },
+        ? { accountId: c.inventoryAccountId, debit: amount, description: `${memo} stock returned` }
+        : { accountId: c.cogsAccountId, debit: amount, description: `${memo} cost of sales` },
       inbound
-        ? { accountId: c.cogsAccountId, credit: amount, description: `${memo} stock returned`, jobId: c.jobId }
-        : { accountId: c.inventoryAccountId, credit: amount, description: `${memo} cost of sales`, jobId: c.jobId },
+        ? { accountId: c.cogsAccountId, credit: amount, description: `${memo} stock returned` }
+        : { accountId: c.inventoryAccountId, credit: amount, description: `${memo} cost of sales` },
     );
   }
   return lines;

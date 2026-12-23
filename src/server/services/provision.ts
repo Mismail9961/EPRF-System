@@ -47,7 +47,6 @@ export const NUMBER_SERIES_DEFAULTS: ReadonlyArray<{ docType: string; prefix: st
   { docType: "ITEM", prefix: "ITM-" },
   { docType: "EMPLOYEE", prefix: "EMP-" },
   { docType: "LOAN", prefix: "LN-" },
-  { docType: "JOB", prefix: "JOB-" },
 ];
 
 const UNITS: ReadonlyArray<{ name: string; symbol: string; precision: number }> = [

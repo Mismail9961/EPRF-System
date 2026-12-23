@@ -10,7 +10,6 @@ import {
   leaveEntitlementSchema,
   leaveRequestSchema,
   leaveTypeSchema,
-  payslipJobSchema,
   loanSchema,
   oneOffSchema,
   orgUnitSchema,
@@ -74,7 +73,6 @@ export const cancelLoan = defineAction(reasonSchema, ["payroll", "delete"], asyn
 
 // Attendance
 export const saveAttendance = defineAction(attendanceSchema, ["payroll", "create"], async (ctx, input) => attendance.saveAttendance(ctx, input));
-export const setPayslipJob = defineAction(payslipJobSchema, ["payroll", "create"], async (ctx, input) => runs.setPayslipJob(ctx, input));
 
 // Leave
 export const createLeaveRequest = defineAction(leaveRequestSchema, ["payroll", "create"], async (ctx, input) => leave.createLeaveRequest(ctx, input));

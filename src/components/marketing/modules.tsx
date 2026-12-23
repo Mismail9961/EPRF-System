@@ -2,7 +2,6 @@ import {
   Banknote,
   BarChart3,
   Boxes,
-  BriefcaseBusiness,
   FileText,
   Landmark,
   Receipt,
@@ -45,11 +44,6 @@ const MODULES = [
     icon: Banknote,
     name: "Tax",
     body: "Sales tax and withholding rates per line, input against output, and filing periods you can mark filed.",
-  },
-  {
-    icon: BriefcaseBusiness,
-    name: "Jobs",
-    body: "Tag invoices, bills, expenses and salaries to a job and see what it earned against its budget.",
   },
   {
     icon: BarChart3,

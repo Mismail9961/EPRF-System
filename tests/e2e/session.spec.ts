@@ -52,14 +52,14 @@ test("people can change their own name and password", async ({ page }) => {
 
 test("a lost connection says so and keeps the form", async ({ page, context }) => {
   await signUp(page, "Offline Company");
-  await page.goto("/jobs/new");
-  await page.getByLabel("Name", { exact: false }).first().fill("Shop fit-out");
+  await page.goto("/customers/new");
+  await page.getByLabel("Customer name").fill("Corner Shop");
   await context.setOffline(true);
-  await page.getByRole("button", { name: "Create job" }).click();
+  await page.getByRole("button", { name: "Save customer" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Could not reach Ledgerly" })).toBeVisible();
   await context.setOffline(false);
-  await page.getByRole("button", { name: "Create job" }).click();
-  await page.waitForURL(/\/jobs\/(?!new)[^/]+$/);
+  await page.getByRole("button", { name: "Save customer" }).click();
+  await page.waitForURL(/\/customers\/(?!new)[^/]+$/);
 });
 
 test("signing out closes the app", async ({ page }) => {
@@ -73,12 +73,13 @@ test("signing out closes the app", async ({ page }) => {
 
 test("a change shows at once on a page opened moments before", async ({ page }) => {
   await signUp(page, "Fresh Company");
-  await page.goto("/jobs");
-  await expect(page.getByText("No jobs yet.")).toBeVisible();
-  await page.getByRole("link", { name: "New job" }).click();
-  await page.getByLabel("Name", { exact: false }).first().fill("Shop fit-out");
-  await page.getByRole("button", { name: "Create job" }).click();
-  await page.waitForURL(/\/jobs\/(?!new)[^/]+$/);
-  await page.getByRole("link", { name: "Job Center" }).first().click();
-  await expect(page.getByRole("link", { name: "Shop fit-out" }).first()).toBeVisible();
+  await page.goto("/customers");
+  await expect(page.getByRole("heading", { name: "Customers" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Corner Shop" })).toHaveCount(0);
+  await page.getByRole("link", { name: "New customer" }).first().click();
+  await page.getByLabel("Customer name").fill("Corner Shop");
+  await page.getByRole("button", { name: "Save customer" }).click();
+  await page.waitForURL(/\/customers\/(?!new)[^/]+$/);
+  await page.getByRole("link", { name: "Customers" }).first().click();
+  await expect(page.getByRole("link", { name: "Corner Shop" }).first()).toBeVisible();
 });

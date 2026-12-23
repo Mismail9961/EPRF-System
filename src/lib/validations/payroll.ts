@@ -188,7 +188,5 @@ export const leaveEntitlementSchema = z.object({
 });
 export type LeaveEntitlementInput = z.infer<typeof leaveEntitlementSchema>;
 
-export const payslipJobSchema = z.object({ id: z.string().min(1), payslipId: z.string().min(1), jobId: optionalId() });
-export type PayslipJobInput = z.infer<typeof payslipJobSchema>;
 
 export const reasonSchema = z.object({ id: z.string().min(1), reason: z.string().trim().min(3, "Say why, in a few words.").max(500) });

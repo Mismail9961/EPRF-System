@@ -47,7 +47,6 @@ export async function buildFullExport(ctx: TenantContext): Promise<Buffer> {
     ["Payroll Runs", () => db.payrollRun.findMany(w)],
     ["Payslips", () => db.payslip.findMany(w)],
     ["Attendance", () => db.attendance.findMany({ ...w, orderBy: { date: "asc" } })],
-    ["Jobs", () => db.job.findMany(w)],
     ["Audit Log", () => db.auditLog.findMany({ ...w, orderBy: { createdAt: "asc" } })],
   ];
 

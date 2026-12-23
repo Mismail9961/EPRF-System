@@ -17,7 +17,7 @@ export default async function DataExportPage() {
       <div className="space-y-4 text-sm">
         <p>
           Download everything {ctx.organizationName} has in Ledgerly as one Excel workbook: chart of accounts, every journal
-          entry and line, customers, suppliers, items, documents, payments, bank, inventory, payroll, jobs and the audit log,
+          entry and line, customers, suppliers, items, documents, payments, bank, inventory, payroll and the audit log,
           one sheet each. Passwords and other companies&apos; data are never included.
         </p>
         <p className="text-muted-foreground">The export is recorded in the audit log. Large companies can take up to a minute.</p>

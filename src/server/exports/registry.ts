@@ -8,7 +8,6 @@ import { stockLedgerExporter, stockOnHandExporter } from "./inventory";
 import { itemsExporter } from "./items";
 import { journalsExporter } from "./journals";
 import { customersExporter, suppliersExporter } from "./parties";
-import { jobsExporter } from "./jobs";
 import { employeesExporter, payrollRegisterExporter } from "./payroll";
 import type { Exporter } from "./types";
 
@@ -25,7 +24,6 @@ export const exporters: Record<string, Exporter> = {
   transfers: transfersExporter,
   "stock-on-hand": stockOnHandExporter,
   "stock-ledger": stockLedgerExporter,
-  jobs: jobsExporter,
   employees: employeesExporter,
   "payroll-register": payrollRegisterExporter,
   ...documentExporters,

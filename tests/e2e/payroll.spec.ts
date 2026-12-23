@@ -78,26 +78,3 @@ test("an employee's absence and unpaid leave reduce the pay that is posted and p
   await expect(page.getByText("Debits equal credits.")).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: "Salaries Payable" })).toHaveCount(0);
 });
-
-test("an expense tagged with a job shows in what the job earned", async ({ page }) => {
-  await signUp(page, "Job Company");
-  await page.goto("/jobs/new");
-  await page.getByLabel("Name", { exact: false }).first().fill("Shop fit-out");
-  await page.getByRole("button", { name: "Create job" }).click();
-  await page.waitForURL(/\/jobs\/(?!new)[^/]+$/);
-  const job = page.url();
-
-  await page.goto("/expenses/new");
-  await choose(page, "Expense account", "Repairs & Maintenance");
-  await choose(page, "Job", "Shop fit-out");
-  await page.getByLabel("Amount before tax").fill("1500");
-  await page.getByRole("button", { name: "Post expense" }).click();
-  await page.waitForURL(/\/expenses\/(?!new)[^/]+$/);
-  await expect(page.getByRole("link", { name: /Shop fit-out/ })).toBeVisible();
-
-  await page.goto(job);
-  await expect(page.getByText("1,500.00").first()).toBeVisible();
-  await page.goto("/reports/job-profitability");
-  const row = await cells(page, /Shop fit-out/);
-  expect([row[3], row[4], row[5]]).toEqual(["0.00", "1,500.00", "(1,500.00)"]);
-});

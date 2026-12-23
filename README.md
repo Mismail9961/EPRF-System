@@ -1,7 +1,7 @@
 # Ledgerly
 
 Multi-tenant cloud accounting and ERP: sales, purchasing, inventory, bank, expenses,
-payroll, tax, jobs and 25 reports, all on one double-entry ledger.
+payroll, tax and 24 reports, all on one double-entry ledger.
 
 Next.js 15, Prisma 7 on Postgres, Better Auth, Tailwind 4. `PLAN.md` has the schema and
 the decision log; `CLAUDE.md` has the rules the code follows.

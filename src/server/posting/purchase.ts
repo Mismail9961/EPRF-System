@@ -27,8 +27,6 @@ export interface CostCharge {
   accountId: string;
   /** Base currency. */
   amount: Numericish;
-  /** Job this cost belongs to; costs for different jobs stay separate. */
-  jobId?: string | null;
 }
 
 export interface InputTaxLine {
@@ -43,7 +41,6 @@ export interface StockPair {
   creditAccountId: string;
   /** Base currency, from the costing engine. */
   value: Numericish;
-  jobId?: string | null;
 }
 
 export interface PurchasePostingInput {
@@ -74,8 +71,7 @@ export function buildPurchaseLines(input: PurchasePostingInput): JournalLineInpu
   const charges = grouped(
     (input.charges ?? []).map((c) => {
       const accountId = input.type === "ADVANCE_BILL" ? input.accounts.supplierAdvances : c.accountId;
-      const jobId = c.jobId ?? null;
-      return { key: `${accountId}:${jobId ?? ""}`, accountId, jobId, amount: toLedger(c.amount) };
+      return { key: accountId, accountId, amount: toLedger(c.amount) };
     }),
   );
   const tax = grouped(
@@ -86,25 +82,25 @@ export function buildPurchaseLines(input: PurchasePostingInput): JournalLineInpu
   if (input.type === "BILL" || input.type === "ARREARS_BILL" || input.type === "ADVANCE_BILL") {
     for (const c of charges) {
       // A negative charge (a rounding credit) is written on the other side.
-      lines.push(c.amount.isNegative() ? { accountId: c.accountId, credit: toDbString(c.amount.abs()), description: memo, jobId: c.jobId } : { accountId: c.accountId, debit: toDbString(c.amount), description: memo, jobId: c.jobId });
+      lines.push(c.amount.isNegative() ? { accountId: c.accountId, credit: toDbString(c.amount.abs()), description: memo } : { accountId: c.accountId, debit: toDbString(c.amount), description: memo });
     }
     for (const t of tax) lines.push({ accountId: t.accountId, debit: toDbString(t.amount), taxRateId: t.taxRateId, description: memo });
     if (!payable.isZero()) lines.push({ accountId: input.accounts.payable, credit: toDbString(payable), partyId: input.partyId, description: memo });
   } else if (input.type === "REFUND_BILL") {
     if (!payable.isZero()) lines.push({ accountId: input.accounts.payable, debit: toDbString(payable), partyId: input.partyId, description: memo });
     for (const c of charges) {
-      lines.push(c.amount.isNegative() ? { accountId: c.accountId, debit: toDbString(c.amount.abs()), description: memo, jobId: c.jobId } : { accountId: c.accountId, credit: toDbString(c.amount), description: memo, jobId: c.jobId });
+      lines.push(c.amount.isNegative() ? { accountId: c.accountId, debit: toDbString(c.amount.abs()), description: memo } : { accountId: c.accountId, credit: toDbString(c.amount), description: memo });
     }
     for (const t of tax) lines.push({ accountId: t.accountId, credit: toDbString(t.amount), taxRateId: t.taxRateId, description: memo });
   }
 
   const stock = grouped(
-    (input.stock ?? []).map((s) => ({ key: `${s.debitAccountId}:${s.creditAccountId}:${s.jobId ?? ""}`, jobId: s.jobId ?? null, debitAccountId: s.debitAccountId, creditAccountId: s.creditAccountId, amount: toLedger(s.value) })),
+    (input.stock ?? []).map((s) => ({ key: `${s.debitAccountId}:${s.creditAccountId}`, debitAccountId: s.debitAccountId, creditAccountId: s.creditAccountId, amount: toLedger(s.value) })),
   );
   for (const s of stock) {
     const amount = toDbString(s.amount);
     const note = input.type === "RETURN_GOODS_RECEIVED_NOTE" ? "stock returned" : "stock received";
-    lines.push({ accountId: s.debitAccountId, debit: amount, description: `${memo} ${note}`, jobId: s.jobId }, { accountId: s.creditAccountId, credit: amount, description: `${memo} ${note}`, jobId: s.jobId });
+    lines.push({ accountId: s.debitAccountId, debit: amount, description: `${memo} ${note}` }, { accountId: s.creditAccountId, credit: amount, description: `${memo} ${note}` });
   }
   return lines;
 }

@@ -21,7 +21,6 @@ export const expenseSchema = z.object({
   expenseAccountId: requiredId("Expense account"),
   amount: positiveMoney("Amount"),
   taxRateId: optionalId(),
-  jobId: optionalId(),
   partyId: optionalId(),
   reference: optionalText("Reference", 120),
   description: optionalText("Description", 1000),
@@ -45,7 +44,6 @@ export const recurringExpenseSchema = z
     expenseAccountId: requiredId("Expense account"),
     amount: positiveMoney("Amount"),
     taxRateId: optionalId(),
-    jobId: optionalId(),
     description: optionalText("Description", 1000),
   })
   .refine((v) => !v.endDate || v.endDate >= v.startDate, { message: "It cannot end before it starts.", path: ["endDate"] });

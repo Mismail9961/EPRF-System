@@ -17,7 +17,6 @@ export interface RecurringOptions {
   banks: Option[];
   accounts: Option[];
   taxRates: Option[];
-  jobs: Option[];
 }
 
 const FREQUENCIES = RECURRENCE_FREQUENCIES.map((f) => ({ value: f, label: FREQUENCY_LABELS[f] }));
@@ -47,7 +46,6 @@ export function RecurringDialog({ options, initial, today }: { options: Recurrin
           expenseAccountId: "",
           amount: "",
           taxRateId: "",
-          jobId: "",
           description: "",
         }
       }
@@ -63,7 +61,6 @@ export function RecurringDialog({ options, initial, today }: { options: Recurrin
       <ComboboxField name="expenseAccountId" label="Expense account" options={options.accounts} placeholder="Choose account" required />
       <MoneyField name="amount" label="Amount before tax" required />
       <SelectField name="taxRateId" label="Tax" options={options.taxRates} allowEmpty emptyLabel="No tax" />
-      {options.jobs.length > 0 ? <ComboboxField name="jobId" label="Job" options={options.jobs} allowEmpty placeholder="Optional" className="sm:col-span-2" /> : null}
       <TextareaField name="description" label="Description" rows={2} className="sm:col-span-2" />
     </FormDialog>
   );

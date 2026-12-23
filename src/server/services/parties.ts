@@ -270,7 +270,7 @@ export async function deleteParties(ctx: TenantContext, kind: PartyKind, ids: st
   return db.$transaction(async (tx) => {
     const rows = await tx.party.findMany({
       where: { id: { in: ids }, ...scope(ctx), type: { in: typesFor(kind) } },
-      include: { _count: { select: { documents: true, payments: true, journalLines: true, expenses: true, cheques: true, jobs: true } } },
+      include: { _count: { select: { documents: true, payments: true, journalLines: true, expenses: true, cheques: true } } },
     });
     const blocked = rows.filter((r) => Object.values(r._count).some((n) => n > 0));
     if (blocked.length > 0) {

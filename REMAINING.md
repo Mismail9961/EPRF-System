@@ -10,6 +10,3 @@ Phases 1–10 are built. Decisions are in `PLAN.md` (D36–D41 cover phases 7–
 ## Known gaps
 - Withholding tax on payments posted before D39 has no rate on its ledger line, so it is
   in the balance sheet but not in the withholding report or the Tax Center.
-- Manual journals have no job picker.
-- A job cannot be removed from one line of a document that has a job; set the job per line
-  instead.

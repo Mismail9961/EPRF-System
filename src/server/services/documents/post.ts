@@ -105,7 +105,7 @@ export async function approveInTx(tx: Tx, ctx: TenantContext, id: string) {
           note: doc.number,
         });
         await tx.documentLine.update({ where: { id: line.id }, data: { unitCost: moved.unitCost.toFixed(6), ...(doc.type === "INVOICE" ? { qtyDelivered: toDbString(qty) } : {}) } });
-        cost.push({ cogsAccountId: line.item.expenseAccountId ?? acc.COST_OF_GOODS_SOLD, inventoryAccountId: line.item.inventoryAccountId ?? acc.INVENTORY, value: moved.value, jobId: line.jobId });
+        cost.push({ cogsAccountId: line.item.expenseAccountId ?? acc.COST_OF_GOODS_SOLD, inventoryAccountId: line.item.inventoryAccountId ?? acc.INVENTORY, value: moved.value });
       }
     }
 
@@ -114,7 +114,7 @@ export async function approveInTx(tx: Tx, ctx: TenantContext, id: string) {
       partyId: doc.partyId,
       number: doc.number,
       rate: doc.exchangeRate.toString(),
-      revenue: cfg.priced ? doc.lines.map((l) => ({ accountId: l.ledgerAccountId ?? l.item?.incomeAccountId ?? acc.SALES, amount: D(l.lineTotal).minus(D(l.taxAmount)), jobId: l.jobId })) : [],
+      revenue: cfg.priced ? doc.lines.map((l) => ({ accountId: l.ledgerAccountId ?? l.item?.incomeAccountId ?? acc.SALES, amount: D(l.lineTotal).minus(D(l.taxAmount)) })) : [],
       tax: cfg.tax ? doc.lines.filter((l) => l.taxRate && !D(l.taxAmount).isZero()).map((l) => ({ taxRateId: l.taxRate!.id, accountId: l.taxRate!.outputAccountId ?? acc.OUTPUT_TAX, amount: l.taxAmount })) : [],
       cost,
       accounts: { receivable: acc.ACCOUNTS_RECEIVABLE, salesReturns: acc.SALES_RETURNS, customerAdvances: acc.CUSTOMER_ADVANCES },

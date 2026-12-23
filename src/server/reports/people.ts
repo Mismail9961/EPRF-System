@@ -2,13 +2,11 @@ import "server-only";
 
 import { db } from "@/lib/db";
 import { D, type Numericish, sum } from "@/lib/money";
-import { JOB_STATUS_LABELS } from "@/lib/validations/jobs";
-import { jobFigures } from "@/server/services/jobs/jobs";
 import { fullName } from "@/server/services/payroll/employees";
 import { taxSummary } from "@/server/services/tax";
 import { type TenantContext, scope } from "@/server/tenant";
 
-import { type ReportParams, type ReportRunner, count, date, iso, m, money, pct, percent, text, totalRow } from "./shared";
+import { type ReportParams, type ReportRunner, count, date, iso, m, money, percent, text, totalRow } from "./shared";
 
 /** Payslips of posted runs whose period ended in the window: the figures their journal posted. */
 const postedSlips = (ctx: TenantContext, p: ReportParams) =>
@@ -88,17 +86,5 @@ export const withholdingTaxReport: ReportRunner = async (ctx, p) => {
     columns: [text("name", "Tax rate"), percent("rate", "Rate %"), money("deducted", "Withheld from suppliers"), money("suffered", "Withheld by customers")],
     rows: rows.length ? [...rows.map((r) => ({ id: r.id, href: taxHref(r.id, p), cells: { name: r.name, rate: r.rate.toString(), deducted: m(r.collected), suffered: m(r.paid) } })), totalRow({ deducted: m(s.withholdingDeducted), suffered: m(s.withholdingSuffered) })] : [],
     notes: ["Tax withheld from suppliers is owed to the tax authority. Tax withheld by customers can be claimed back."],
-  };
-};
-
-export const jobProfitabilityReport: ReportRunner = async (ctx, p) => {
-  const jobs = await db.job.findMany({ where: scope(ctx), orderBy: { code: "asc" }, include: { party: { select: { name: true } } } });
-  const figures = await jobFigures(ctx, jobs.map((j) => j.id), { gte: p.from, lte: p.to });
-  const rows = jobs.map((j) => ({ j, f: figures.get(j.id)! })).filter((r) => !(r.f.revenue.isZero() && r.f.cost.isZero()));
-  const [revenue, cost] = [sum(rows.map((r) => r.f.revenue)), sum(rows.map((r) => r.f.cost))];
-  return {
-    columns: [text("name", "Job"), text("customer", "Customer"), text("status", "Status"), money("revenue", "Revenue"), money("cost", "Cost"), money("profit", "Profit"), percent("margin", "Margin %")],
-    rows: rows.length ? [...rows.map(({ j, f }) => ({ id: j.id, href: `/jobs/${j.id}`, cells: { name: `${j.code} ${j.name}`, customer: j.party?.name ?? null, status: JOB_STATUS_LABELS[j.status], revenue: m(f.revenue), cost: m(f.cost), profit: m(f.profit), margin: pct(f.profit, f.revenue) } })), totalRow({ revenue: m(revenue), cost: m(cost), profit: m(revenue.minus(cost)), margin: pct(revenue.minus(cost), revenue) })] : [],
-    notes: ["Only transactions tagged with a job are counted."],
   };
 };

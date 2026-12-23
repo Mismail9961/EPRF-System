@@ -3,7 +3,6 @@ import {
   BadgePercent,
   BarChart3,
   Boxes,
-  Briefcase,
   Building2,
   ClipboardList,
   CreditCard,
@@ -195,14 +194,6 @@ export const NAVIGATION: readonly NavEntry[] = [
   },
   {
     kind: "link",
-    title: "Job Center",
-    href: "/jobs",
-    icon: Briefcase,
-    module: "jobs",
-    keywords: ["project", "profitability", "budget"],
-  },
-  {
-    kind: "link",
     title: "Reports",
     href: "/reports",
     icon: FileText,
@@ -250,7 +241,6 @@ export const QUICK_CREATE: ReadonlyArray<{
   { title: "Journal Entry", href: "/accounts/journals/new", icon: FileSpreadsheet, module: "accounts", group: "Records" },
   { title: "Transfer", href: "/bank/transfers/new", icon: ArrowLeftRight, module: "bank", group: "Records" },
   { title: "Employee", href: "/employees/new", icon: ClipboardList, module: "employees", group: "Records" },
-  { title: "Job", href: "/jobs/new", icon: Briefcase, module: "jobs", group: "Records" },
 ];
 
 export type NavLeafWithGroup = NavLeaf & { group?: string };

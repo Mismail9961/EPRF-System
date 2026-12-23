@@ -15,7 +15,7 @@ export interface ReportMeta {
   filters?: ReportFilter[];
 }
 
-export const REPORT_GROUPS = ["Financial", "Receivables and payables", "Sales and purchases", "Inventory", "Payroll", "Tax", "Jobs"] as const;
+export const REPORT_GROUPS = ["Financial", "Receivables and payables", "Sales and purchases", "Inventory", "Payroll", "Tax"] as const;
 export type ReportGroup = (typeof REPORT_GROUPS)[number];
 
 export const REPORTS: readonly ReportMeta[] = [
@@ -43,7 +43,6 @@ export const REPORTS: readonly ReportMeta[] = [
   { slug: "loan-balances", title: "Loan Balances", description: "Employee loans: lent, recovered and still owed.", group: "Payroll", module: "payroll", period: "asAt" },
   { slug: "sales-tax", title: "Sales Tax", description: "Output and input tax by rate, and the net payable.", group: "Tax", module: "tax", period: "range" },
   { slug: "withholding-tax", title: "Withholding Tax", description: "Tax withheld from suppliers and by customers.", group: "Tax", module: "tax", period: "range" },
-  { slug: "job-profitability", title: "Job Profitability", description: "Revenue, cost and margin per job.", group: "Jobs", module: "jobs", period: "range" },
 ];
 
 export const reportBySlug = (slug: string) => REPORTS.find((r) => r.slug === slug);

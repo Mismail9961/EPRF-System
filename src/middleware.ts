@@ -57,7 +57,6 @@ export const config = {
     "/journals/:path*",
     "/tax-center/:path*",
     "/employees/:path*",
-    "/jobs/:path*",
     "/reports/:path*",
     "/analytics/:path*",
     "/settings/:path*",

@@ -26,7 +26,7 @@ export default async function RecurringExpensesPage() {
   const canEdit = can(ctx.permissions, "expense", "edit");
   const canDelete = can(ctx.permissions, "expense", "delete");
   const due = rows.filter((r) => r.isActive && r.nextRunDate <= today && (!r.endDate || r.nextRunDate <= r.endDate));
-  const dialogOptions = { banks: options.banks, accounts: options.accounts, taxRates: options.taxRates, jobs: options.jobs };
+  const dialogOptions = { banks: options.banks, accounts: options.accounts, taxRates: options.taxRates };
 
   return (
     <PageShell>
@@ -90,7 +90,6 @@ export default async function RecurringExpensesPage() {
                               expenseAccountId: r.expenseAccountId,
                               amount: D(r.amount).toString(),
                               taxRateId: r.taxRateId ?? "",
-                              jobId: r.jobId ?? "",
                               description: r.description ?? "",
                             }}
                           />
