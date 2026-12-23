@@ -14,6 +14,8 @@ export interface PricedLine {
   lineNo: number;
   fromLineId: string | null;
   itemId: string | null;
+  /** Account for a line with no item (purchases: required; sales: optional). */
+  ledgerAccountId: string | null;
   description: string;
   quantity: string;
   unitId: string | null;
@@ -33,10 +35,13 @@ export interface PricedLine {
 export async function priceLines(tx: Tx, ctx: TenantContext, cfg: DocTypeConfig, input: DocumentLineInput[]) {
   const itemIds = [...new Set(input.map((l) => l.itemId).filter(Boolean))];
   const taxIds = [...new Set(input.map((l) => l.taxRateId).filter(Boolean))];
-  const [items, rates] = await Promise.all([
+  const accountIds = [...new Set(input.filter((l) => !l.itemId).map((l) => l.accountId).filter(Boolean))];
+  const [items, rates, accounts] = await Promise.all([
     tx.item.findMany({ where: { id: { in: itemIds }, organizationId: ctx.organizationId }, select: { id: true, name: true, type: true, unitId: true, isActive: true } }),
     tx.taxRate.findMany({ where: { id: { in: taxIds }, organizationId: ctx.organizationId }, select: { id: true, name: true, rate: true } }),
+    tx.ledgerAccount.findMany({ where: { id: { in: accountIds }, organizationId: ctx.organizationId, isActive: true, type: { in: lineAccountTypes(cfg) } }, select: { id: true } }),
   ]);
+  const accountSet = new Set(accounts.map((a) => a.id));
   const itemMap = new Map(items.map((i) => [i.id, i]));
   const rateMap = new Map(rates.map((r) => [r.id, r]));
 
@@ -44,6 +49,11 @@ export async function priceLines(tx: Tx, ctx: TenantContext, cfg: DocTypeConfig,
     const item = l.itemId ? itemMap.get(l.itemId) : undefined;
     if (l.itemId && !item) throw new NotFoundError(`Item on line ${i + 1}`);
     if (cfg.itemsOnly && !item) throw new ValidationError(`Line ${i + 1}: choose an item. ${cfg.one}s move stock, so every line needs one.`, { [`lines.${i}.itemId`]: ["Choose an item."] });
+    const accountId = !item && cfg.priced ? l.accountId || null : null;
+    if (accountId && !accountSet.has(accountId)) throw new ValidationError(`Line ${i + 1}: choose an active ${cfg.direction === "SALES" ? "income" : "expense or asset"} account.`, { [`lines.${i}.accountId`]: ["Choose an account."] });
+    if (!item && !accountId && cfg.priced && cfg.direction === "PURCHASE") {
+      throw new ValidationError(`Line ${i + 1}: choose an item or the account this cost goes to.`, { [`lines.${i}.accountId`]: ["Choose an account."] });
+    }
     const tax = cfg.tax && l.taxRateId ? rateMap.get(l.taxRateId) : undefined;
     if (cfg.tax && l.taxRateId && !tax) throw new NotFoundError(`Tax rate on line ${i + 1}`);
     const rate = cfg.priced ? decimalString(l.rate) : "0";
@@ -53,6 +63,7 @@ export async function priceLines(tx: Tx, ctx: TenantContext, cfg: DocTypeConfig,
       lineNo: i + 1,
       fromLineId: l.fromLineId || null,
       itemId: item?.id ?? null,
+      ledgerAccountId: accountId,
       description: l.description || item?.name || "",
       quantity: decimalString(l.quantity),
       unitId: l.unitId || item?.unitId || null,
@@ -79,6 +90,9 @@ export async function priceLines(tx: Tx, ctx: TenantContext, cfg: DocTypeConfig,
     },
   };
 }
+
+/** Account types a line without an item may post to. */
+export const lineAccountTypes = (cfg: DocTypeConfig): ("INCOME" | "EXPENSE" | "ASSET")[] => (cfg.direction === "SALES" ? ["INCOME"] : ["EXPENSE", "ASSET"]);
 
 /** Quantities still open on a source line for one counter. */
 export const remaining = (line: { quantity: Prisma.Decimal | string; qtyDelivered: Prisma.Decimal | string; qtyInvoiced: Prisma.Decimal | string; qtyReturned: Prisma.Decimal | string }, measure: "qtyInvoiced" | "qtyDelivered" | "qtyReturned") =>

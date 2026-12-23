@@ -13,6 +13,8 @@ export interface LineOptions {
   items: { id: string; name: string; sku: string; stock: boolean; price: string; taxRateId: string; unitId: string; description: string }[];
   taxRates: { id: string; name: string; rate: string }[];
   units: { id: string; symbol: string }[];
+  /** Accounts a line without an item can post to. Empty: no picker. */
+  accounts: { id: string; label: string }[];
 }
 
 
@@ -50,6 +52,7 @@ export function LineEditor({ options, priced, tax, itemsOnly, currency, decimals
     const item = options.items.find((i) => i.id === itemId);
     setValue(`lines.${index}.itemId`, itemId, { shouldDirty: true });
     if (!item) return;
+    setValue(`lines.${index}.accountId`, "", { shouldDirty: true });
     setValue(`lines.${index}.description`, item.description ? `${item.name}\n${item.description}` : item.name, { shouldDirty: true });
     setValue(`lines.${index}.unitId`, item.unitId, { shouldDirty: true });
     if (priced) setValue(`lines.${index}.rate`, D(item.price).isZero() ? "" : item.price, { shouldDirty: true });
@@ -98,6 +101,15 @@ export function LineEditor({ options, priced, tax, itemsOnly, currency, decimals
                   <td className="px-2 py-2">
                     <textarea {...register(`lines.${i}.description`)} rows={1} aria-label={`Line ${i + 1} description`} aria-invalid={!!errors?.description} className={cn(cell, "min-h-9 resize-y py-1.5")} />
                     <LineError index={i} field="description" />
+                    {!l.itemId && options.accounts.length > 0 ? (
+                      <>
+                        <select {...register(`lines.${i}.accountId`)} aria-label={`Line ${i + 1} account`} aria-invalid={!!errors?.accountId} className={cn(cell, "mt-1.5")}>
+                          <option value="">Account…</option>
+                          {options.accounts.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
+                        </select>
+                        <LineError index={i} field="accountId" />
+                      </>
+                    ) : null}
                   </td>
                   <td className="px-2 py-2">
                     <input {...register(`lines.${i}.quantity`)} inputMode="decimal" aria-label={`Line ${i + 1} quantity`} aria-invalid={!!errors?.quantity} className={cn(cell, "text-right tabular-nums")} />

@@ -7,6 +7,7 @@ import { D, toDbString } from "@/lib/money";
 import { decimalString, parseDate } from "@/lib/validations/common";
 import type { ApplyCreditInput } from "@/lib/validations/documents";
 import { recordAudit } from "@/server/audit";
+import { buildSupplierAdvanceApplicationLines } from "@/server/posting/purchase";
 import { buildAdvanceApplicationLines } from "@/server/posting/sales";
 import { postJournal, reverseJournal, systemAccountIds } from "@/server/services/ledger";
 import { type TenantContext, scope } from "@/server/tenant";
@@ -14,21 +15,29 @@ import { type TenantContext, scope } from "@/server/tenant";
 import { openAmount, refreshSettlement } from "./links";
 
 const OPEN = ["APPROVED", "SENT", "PARTIAL"] as const;
-const RECEIVABLE = ["INVOICE", "ARREARS_INVOICE"] as const;
+/** Open items a credit of each type can settle: invoices for sales credits, bills for purchase ones. */
+const TARGETS: Record<string, ("INVOICE" | "ARREARS_INVOICE" | "BILL" | "ARREARS_BILL")[]> = {
+  REFUND_INVOICE: ["INVOICE", "ARREARS_INVOICE"],
+  ADVANCE_INVOICE: ["INVOICE", "ARREARS_INVOICE"],
+  REFUND_BILL: ["BILL", "ARREARS_BILL"],
+  ADVANCE_BILL: ["BILL", "ARREARS_BILL"],
+};
+const isRefund = (type: string) => type === "REFUND_INVOICE" || type === "REFUND_BILL";
+const isAdvance = (type: string) => type === "ADVANCE_INVOICE" || type === "ADVANCE_BILL";
 
 /** What a credit note or advance still has to give. */
 export async function creditAvailable(ctx: TenantContext, sourceId: string) {
   const src = await db.document.findFirst({ where: { id: sourceId, ...scope(ctx) }, include: { advancesGiven: { select: { amount: true } } } });
   if (!src) throw new NotFoundError("Document");
   const applied = src.advancesGiven.reduce((a, x) => a.plus(D(x.amount)), D(0));
-  return { src, applied, available: D(src.total).minus(applied).minus(src.type === "REFUND_INVOICE" ? D(src.amountPaid) : D(0)) };
+  return { src, applied, available: D(src.total).minus(applied).minus(isRefund(src.type) ? D(src.amountPaid) : D(0)) };
 }
 
-/** Open invoices of the same customer and currency a credit could go against. */
+/** Open invoices (or bills) of the same party and currency a credit could go against. */
 export async function applicableInvoices(ctx: TenantContext, sourceId: string) {
   const { src } = await creditAvailable(ctx, sourceId);
   const rows = await db.document.findMany({
-    where: { ...scope(ctx), partyId: src.partyId, currency: src.currency, type: { in: [...RECEIVABLE] }, status: { in: [...OPEN] } },
+    where: { ...scope(ctx), partyId: src.partyId, currency: src.currency, type: { in: TARGETS[src.type] ?? [] }, status: { in: [...OPEN] } },
     orderBy: [{ dueDate: "asc" }, { date: "asc" }],
     select: { id: true, number: true, date: true, dueDate: true, total: true, amountPaid: true, amountCredited: true },
   });
@@ -44,21 +53,22 @@ export async function applyCredit(ctx: TenantContext, input: ApplyCreditInput) {
   return db.$transaction(async (tx) => {
     const src = await tx.document.findFirst({ where: { id: input.sourceId, ...scope(ctx) }, include: { advancesGiven: { select: { amount: true } } } });
     if (!src) throw new NotFoundError("Document");
-    if (src.type !== "REFUND_INVOICE" && src.type !== "ADVANCE_INVOICE") throw new ConflictError("Only refund invoices and advance invoices can be applied.");
+    const targets = TARGETS[src.type];
+    if (!targets) throw new ConflictError("Only refund and advance invoices or bills can be applied.");
     if (!["APPROVED", "SENT", "PARTIAL", "PAID"].includes(src.status)) throw new ConflictError(`${src.number} must be approved first.`);
     const applied = src.advancesGiven.reduce((a, x) => a.plus(D(x.amount)), D(0));
-    const available = D(src.total).minus(applied).minus(src.type === "REFUND_INVOICE" ? D(src.amountPaid) : D(0));
+    const available = D(src.total).minus(applied).minus(isRefund(src.type) ? D(src.amountPaid) : D(0));
 
     const wanted = input.allocations.filter((a) => /[1-9]/.test(a.amount)).map((a) => ({ documentId: a.documentId, amount: D(decimalString(a.amount)) }));
     const total = wanted.reduce((a, w) => a.plus(w.amount), D(0));
     if (total.greaterThan(available)) throw new ValidationError(`Only ${available.toFixed(2)} is left on ${src.number}.`);
 
-    const acc = src.type === "ADVANCE_INVOICE" ? await systemAccountIds(tx, ctx.organizationId, ["CUSTOMER_ADVANCES", "ACCOUNTS_RECEIVABLE"]) : null;
+    const acc = isAdvance(src.type) ? await systemAccountIds(tx, ctx.organizationId, ["CUSTOMER_ADVANCES", "ACCOUNTS_RECEIVABLE", "SUPPLIER_ADVANCES", "ACCOUNTS_PAYABLE"]) : null;
     const date = parseDate(input.date);
     const numbers: string[] = [];
     for (const w of wanted) {
-      const inv = await tx.document.findFirst({ where: { id: w.documentId, ...scope(ctx), partyId: src.partyId, type: { in: [...RECEIVABLE] }, status: { in: [...OPEN] } } });
-      if (!inv) throw new NotFoundError("Invoice");
+      const inv = await tx.document.findFirst({ where: { id: w.documentId, ...scope(ctx), partyId: src.partyId, type: { in: targets }, status: { in: [...OPEN] } } });
+      if (!inv) throw new NotFoundError(src.type.endsWith("BILL") ? "Bill" : "Invoice");
       if (inv.currency !== src.currency) throw new ConflictError(`${inv.number} is in ${inv.currency}; ${src.number} is in ${src.currency}.`);
       const open = openAmount(inv);
       if (w.amount.greaterThan(open)) throw new ValidationError(`${inv.number} has only ${open.toFixed(2)} open.`);
@@ -69,11 +79,14 @@ export async function applyCredit(ctx: TenantContext, input: ApplyCreditInput) {
       if (acc) {
         const posted = await postJournal(tx, ctx, {
           date,
-          source: "ADVANCE_INVOICE",
-          sourceType: "ADVANCE_INVOICE",
+          source: src.type === "ADVANCE_BILL" ? "ADVANCE_BILL" : "ADVANCE_INVOICE",
+          sourceType: src.type,
           sourceId: src.id,
           memo: `Advance ${src.number} applied to ${inv.number}`,
-          lines: buildAdvanceApplicationLines({ amount: w.amount, rate: src.exchangeRate.toString(), partyId: src.partyId, customerAdvances: acc.CUSTOMER_ADVANCES, receivable: acc.ACCOUNTS_RECEIVABLE, memo: `${src.number} to ${inv.number}` }),
+          lines:
+            src.type === "ADVANCE_BILL"
+              ? buildSupplierAdvanceApplicationLines({ amount: w.amount, rate: src.exchangeRate.toString(), partyId: src.partyId, supplierAdvances: acc.SUPPLIER_ADVANCES, payable: acc.ACCOUNTS_PAYABLE, memo: `${src.number} to ${inv.number}` })
+              : buildAdvanceApplicationLines({ amount: w.amount, rate: src.exchangeRate.toString(), partyId: src.partyId, customerAdvances: acc.CUSTOMER_ADVANCES, receivable: acc.ACCOUNTS_RECEIVABLE, memo: `${src.number} to ${inv.number}` }),
         });
         journalEntryId = posted.id;
       }
@@ -83,13 +96,19 @@ export async function applyCredit(ctx: TenantContext, input: ApplyCreditInput) {
       numbers.push(inv.number);
     }
     // A credit note that has been used up is settled too.
-    if (src.type === "REFUND_INVOICE") {
+    if (isRefund(src.type)) {
       await tx.document.update({ where: { id: src.id }, data: { amountCredited: toDbString(applied.plus(total)) } });
       await refreshSettlement(tx, src.id);
     }
     await recordAudit(ctx, { action: "UPDATE", entity: "Document", entityId: src.id, after: { allocations: wanted.map((w) => ({ ...w, amount: w.amount.toString() })) }, summary: `Applied ${total.toFixed(2)} of ${src.number} to ${numbers.join(", ")}` }, tx);
     return { id: src.id };
   });
+}
+
+/** The credit document an application came from, for the action's direction guard. */
+export async function applicationSourceId(ctx: TenantContext, applicationId: string): Promise<string | null> {
+  const app = await db.advanceAdjustment.findFirst({ where: { id: applicationId, ...scope(ctx) }, select: { advanceDocumentId: true } });
+  return app?.advanceDocumentId ?? null;
 }
 
 /** Undo one application: journal reversed (advances), amounts restored. */
@@ -105,7 +124,7 @@ export async function removeApplication(ctx: TenantContext, applicationId: strin
     const inv = app.appliedToDocument;
     await tx.document.update({ where: { id: inv.id }, data: { amountCredited: toDbString(D(inv.amountCredited).minus(D(app.amount))) } });
     await refreshSettlement(tx, inv.id);
-    if (app.advanceDocument.type === "REFUND_INVOICE") {
+    if (isRefund(app.advanceDocument.type)) {
       await tx.document.update({ where: { id: app.advanceDocument.id }, data: { amountCredited: toDbString(D(app.advanceDocument.amountCredited).minus(D(app.amount))) } });
       await refreshSettlement(tx, app.advanceDocument.id);
     }

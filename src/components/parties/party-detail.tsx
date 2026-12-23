@@ -66,6 +66,9 @@ export async function PartyDetailPage({
             {kind === "CUSTOMER" && party.isActive && can(ctx.permissions, "sales", "create") ? (
               <Button asChild variant="outline"><Link href={`/sales/invoice/new?party=${id}`}><Plus className="size-4" aria-hidden="true" />New invoice</Link></Button>
             ) : null}
+            {kind === "SUPPLIER" && party.isActive && can(ctx.permissions, "purchase", "create") ? (
+              <Button asChild variant="outline"><Link href={`/purchase/bill/new?party=${id}`}><Plus className="size-4" aria-hidden="true" />New bill</Link></Button>
+            ) : null}
             {canEdit ? <Button asChild><Link href={`${base}/edit`}><Pencil className="size-4" aria-hidden="true" />Edit</Link></Button> : null}
           </>
         }

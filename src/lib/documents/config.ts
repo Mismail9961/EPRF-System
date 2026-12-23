@@ -172,7 +172,124 @@ export const SALES_TYPES: Record<string, DocTypeConfig> = {
   },
 };
 
-export const DOC_TYPES: Record<string, DocTypeConfig> = { ...SALES_TYPES };
+/*
+ * Purchase mirrors sales (D24). `receivable` means "an open item we settle by
+ * payment" (a bill we owe), `credit` a debit note we can use against bills.
+ */
+export const PURCHASE_TYPES: Record<string, DocTypeConfig> = {
+  PURCHASE_REQUISITION: {
+    ...base,
+    type: "PURCHASE_REQUISITION",
+    direction: "PURCHASE",
+    slug: "purchase-requisition",
+    one: "Purchase requisition",
+    many: "Purchase requisitions",
+    blurb: "An internal request to buy. Someone with approval rights approves it before it becomes an order.",
+    posts: false,
+    tax: false,
+    dueDate: true,
+    targets: { PURCHASE_ORDER: "qtyInvoiced" },
+    completesOn: "qtyInvoiced",
+    completedLabel: "Ordered",
+  },
+  PURCHASE_ORDER: {
+    ...base,
+    type: "PURCHASE_ORDER",
+    direction: "PURCHASE",
+    slug: "purchase-order",
+    one: "Purchase order",
+    many: "Purchase orders",
+    blurb: "What you have ordered from a supplier. Receive it and bill it, in full or in parts.",
+    posts: false,
+    dueDate: true,
+    targets: { GOODS_RECEIVED_NOTE: "qtyDelivered", BILL: "qtyInvoiced", ADVANCE_BILL: "header" },
+    completesOn: "qtyInvoiced",
+    completedLabel: "Billed",
+  },
+  GOODS_RECEIVED_NOTE: {
+    ...base,
+    type: "GOODS_RECEIVED_NOTE",
+    direction: "PURCHASE",
+    slug: "goods-received-note",
+    one: "Goods received note",
+    many: "Goods received notes",
+    blurb: "Goods arrived from a supplier. Adds stock at the order price and holds it in Goods Received Not Invoiced until the bill.",
+    stock: "in",
+    tax: false,
+    itemsOnly: true,
+    targets: { BILL: "qtyInvoiced", RETURN_GOODS_RECEIVED_NOTE: "qtyReturned" },
+    completesOn: "qtyInvoiced",
+    completedLabel: "Billed",
+  },
+  RETURN_GOODS_RECEIVED_NOTE: {
+    ...base,
+    type: "RETURN_GOODS_RECEIVED_NOTE",
+    direction: "PURCHASE",
+    slug: "return-goods-received-note",
+    one: "Return goods received note",
+    many: "Return goods received notes",
+    blurb: "Goods sent back to a supplier. Takes stock out at average cost and clears Goods Received Not Invoiced; pair it with a refund bill.",
+    stock: "out",
+    priced: false,
+    tax: false,
+    itemsOnly: true,
+  },
+  BILL: {
+    ...base,
+    type: "BILL",
+    direction: "PURCHASE",
+    slug: "bill",
+    one: "Bill",
+    many: "Bills",
+    blurb: "What you owe a supplier. Approving posts the cost, the input tax and, for stock not yet received, the stock.",
+    stock: "in",
+    receivable: true,
+    dueDate: true,
+    targets: { REFUND_BILL: "qtyReturned", ARREARS_BILL: "copy" },
+  },
+  ADVANCE_BILL: {
+    ...base,
+    type: "ADVANCE_BILL",
+    direction: "PURCHASE",
+    slug: "advance-bill",
+    one: "Advance bill",
+    many: "Advance bills",
+    blurb: "A deposit a supplier asks for before delivery. Held as a supplier advance until applied to a bill.",
+    receivable: true,
+    dueDate: true,
+    tax: false,
+  },
+  ARREARS_BILL: {
+    ...base,
+    type: "ARREARS_BILL",
+    direction: "PURCHASE",
+    slug: "arrears-bill",
+    one: "Arrears bill",
+    many: "Arrears bills",
+    blurb: "A back-dated supplier charge for an earlier period, such as a price revision.",
+    receivable: true,
+    dueDate: true,
+    period: true,
+  },
+  REFUND_BILL: {
+    ...base,
+    type: "REFUND_BILL",
+    direction: "PURCHASE",
+    slug: "refund-bill",
+    one: "Refund bill",
+    many: "Refund bills",
+    blurb: "A debit note: reverses a purchase and its tax, then applies to bills or is refunded by the supplier.",
+    credit: true,
+  },
+};
+
+export const DOC_TYPES: Record<string, DocTypeConfig> = { ...SALES_TYPES, ...PURCHASE_TYPES };
+
+/** Sales and purchase counterparts, for logic that mirrors across directions. */
+export const MIRROR = {
+  SALES: { order: "SALE_ORDER", receipt: "DELIVERY_NOTE", bill: "INVOICE", refund: "REFUND_INVOICE", advance: "ADVANCE_INVOICE", arrears: "ARREARS_INVOICE" },
+  PURCHASE: { order: "PURCHASE_ORDER", receipt: "GOODS_RECEIVED_NOTE", bill: "BILL", refund: "REFUND_BILL", advance: "ADVANCE_BILL", arrears: "ARREARS_BILL" },
+} as const;
 
 export function configForSlug(direction: Direction, slug: string): DocTypeConfig | null {
   const c = Object.values(DOC_TYPES).find((t) => t.slug === slug && t.direction === direction);
@@ -195,5 +312,6 @@ export function statusLabel(c: DocTypeConfig, status: string): string {
   if (status === "APPROVED") return c.posts ? (c.receivable || c.credit ? "Open" : "Posted") : c.type === "QUOTATION" ? "Accepted" : "Confirmed";
   if (status === "PARTIAL") return c.completesOn ? `Part ${c.completedLabel.toLowerCase()}` : "Part paid";
   if (status === "PAID") return c.credit ? "Used" : "Paid";
+  if (status === "PENDING_APPROVAL") return "Awaiting approval";
   return status.charAt(0) + status.slice(1).toLowerCase().replace(/_/g, " ");
 }

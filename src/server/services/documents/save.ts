@@ -85,6 +85,7 @@ async function writeLines(tx: Tx, ctx: TenantContext, documentId: string, fromDo
         documentId,
         lineNo: l.lineNo,
         itemId: l.itemId,
+        ledgerAccountId: l.ledgerAccountId,
         description: l.description,
         quantity: l.quantity,
         unitId: l.unitId,

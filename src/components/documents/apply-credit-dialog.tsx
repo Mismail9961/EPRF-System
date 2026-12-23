@@ -18,8 +18,8 @@ interface OpenInvoice {
   open: string;
 }
 
-function Trigger(props: React.ComponentProps<typeof Button>) {
-  return <Button variant="outline" {...props}><HandCoins className="size-4" aria-hidden="true" />Apply to invoices</Button>;
+function Trigger({ noun, ...props }: React.ComponentProps<typeof Button> & { noun: string }) {
+  return <Button variant="outline" {...props}><HandCoins className="size-4" aria-hidden="true" />Apply to {noun}s</Button>;
 }
 
 function Allocations({ invoices, available, decimals }: { invoices: OpenInvoice[]; available: string; decimals: number }) {
@@ -78,7 +78,10 @@ export function ApplyCreditDialog({
   today,
   decimals,
   action,
+  noun = "invoice",
 }: {
+  /** What the credit settles: "invoice" for sales, "bill" for purchases. */
+  noun?: "invoice" | "bill";
   sourceId: string;
   number: string;
   available: string;
@@ -89,9 +92,9 @@ export function ApplyCreditDialog({
 }) {
   return (
     <FormDialog
-      trigger={<Trigger />}
+      trigger={<Trigger noun={noun} />}
       title={`Apply ${number}`}
-      description="Settle this customer's open invoices with this credit."
+      description={`Settle open ${noun}s with this credit.`}
       schema={applyCreditSchema}
       defaultValues={{ sourceId, date: today, allocations: invoices.map((i) => ({ documentId: i.id, amount: "" })) }}
       action={action}

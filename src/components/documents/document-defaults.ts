@@ -98,6 +98,7 @@ export async function newDocumentDefaults(ctx: TenantContext, cfg: DocTypeConfig
           lines: doc.lines.map((l) => ({
             fromLineId: "",
             itemId: l.itemId ?? "",
+            accountId: l.ledgerAccountId ?? "",
             description: l.description,
             quantity: D(l.quantity).toString(),
             unitId: l.unitId ?? "",
@@ -136,6 +137,7 @@ export function editDefaults(ctx: TenantContext, doc: Awaited<ReturnType<typeof 
     lines: doc.lines.map((l) => ({
       fromLineId: l.linksTo[0]?.fromLineId ?? "",
       itemId: l.itemId ?? "",
+      accountId: l.ledgerAccountId ?? "",
       description: l.description,
       quantity: D(l.quantity).toString(),
       unitId: l.unitId ?? "",

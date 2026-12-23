@@ -9,6 +9,8 @@ export const documentLineSchema = z.object({
   /** The source line this was converted from (PLAN.md §7). */
   fromLineId: z.string().trim(),
   itemId: z.string().trim(),
+  /** Ledger account for a line with no item. Required on purchases, optional on sales. */
+  accountId: z.string().trim(),
   description: z.string().trim().max(1000, "Keep the description under 1000 characters."),
   quantity: z
     .string()
@@ -22,14 +24,14 @@ export const documentLineSchema = z.object({
 });
 export type DocumentLineInput = z.infer<typeof documentLineSchema>;
 
-export const EMPTY_LINE: DocumentLineInput = { fromLineId: "", itemId: "", description: "", quantity: "1", unitId: "", rate: "", discountType: "PERCENT", discountValue: "", taxRateId: "" };
+export const EMPTY_LINE: DocumentLineInput = { fromLineId: "", itemId: "", accountId: "", description: "", quantity: "1", unitId: "", rate: "", discountType: "PERCENT", discountValue: "", taxRateId: "" };
 
 export const documentSchema = z
   .object({
     id: z.string().trim(),
     type: z.string().min(1),
     fromDocumentId: z.string().trim(),
-    partyId: z.string().trim().min(1, "Choose a customer."),
+    partyId: z.string().trim().min(1, "Choose who this document is for."),
     date: isoDate("Date"),
     dueDate: optionalIsoDate("Due date"),
     validUntil: optionalIsoDate("Valid until"),

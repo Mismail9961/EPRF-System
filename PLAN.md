@@ -488,3 +488,22 @@ Where the spec was silent, Ledgerly follows QuickBooks / Zoho Books / Xero conve
   ledger (statement) and the stored document (invoice), in the company's brand colour.
   Email attaches the same PDF; without a Resend key the message is printed to the server
   log.
+- **D29 — Purchases mirror sales through Goods Received Not Invoiced.** A GRN posts
+  Dr Inventory / Cr GRNI at the order price; the bill for those goods posts Dr GRNI.
+  A bill made straight from an order, or with no source, receives whatever the order
+  has not, posting Dr Inventory at the bill price (costing rounding goes to Rounding).
+  A return GRN takes stock out at average cost, Dr GRNI / Cr Inventory, and the refund
+  bill (debit note) posts Dr AP / Cr GRNI for stock lines, so the pair nets GRNI to
+  zero; a return GRN can be raised from a GRN or on its own. An advance bill posts
+  Dr Supplier Advances / Cr AP and, applied to a bill, Dr AP / Cr Supplier Advances.
+  A requisition is approved by a member with purchase → approve: that permission is
+  the approval workflow.
+- **D30 — A line with no item names its account.** Purchase lines without an item must
+  choose an expense or asset account; sales lines may choose an income account and
+  otherwise fall back to Sales.
+- **D31 — Expenses post in base currency** from a base-currency bank or cash account
+  (Dr expense, Dr input tax / Cr bank). Foreign-currency spending is a bill that is then
+  paid. Recurring expenses do not run on a timer: "Post due expenses" records every run
+  that has fallen due, each dated on its due date, one transaction per schedule so a
+  failure in one does not block the others. Month steps keep the start day, clamped to
+  month end.

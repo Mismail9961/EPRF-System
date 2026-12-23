@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { DocumentStatus, Prisma } from "@/generated/prisma/client";
-import { configFor, isMeasure } from "@/lib/documents/config";
+import { MIRROR, configFor, isMeasure } from "@/lib/documents/config";
 import { D, type Decimal, toDbString } from "@/lib/money";
 import type { TenantContext } from "@/server/tenant";
 
@@ -16,10 +16,10 @@ const LIVE_SET = new Set<DocumentStatus>(LIVE);
  * (PLAN.md §7: "from the links, never from a flag"). Safe to call any time.
  *
  * - Each link adds its quantity to the counter its conversion consumes.
- * - An invoice made straight from a sale order delivers what it ships
- *   itself (its line's qtyDelivered), so the order knows not to deliver again.
- * - An invoice made from a delivery note also counts as invoicing the order
- *   that delivery came from.
+ * - An invoice (bill) made straight from an order delivers (receives) what it
+ *   moves itself (its line's qtyDelivered), so the order knows not to again.
+ * - An invoice (bill) made from a delivery note (GRN) also counts as invoicing
+ *   (billing) the order that delivery came from.
  */
 export async function recomputeSource(tx: Tx, ctx: TenantContext, sourceId: string): Promise<void> {
   const source = await tx.document.findFirst({
@@ -46,6 +46,7 @@ export async function recomputeSource(tx: Tx, ctx: TenantContext, sourceId: stri
   if (!source) return;
   const cfg = configFor(source.type);
   const tracked = new Set(Object.values(cfg.targets).filter(isMeasure));
+  const m = MIRROR[cfg.direction];
 
   let anyConsumed = false;
   let allDone = source.lines.length > 0;
@@ -56,11 +57,11 @@ export async function recomputeSource(tx: Tx, ctx: TenantContext, sourceId: stri
       const mode = cfg.targets[link.toDocument.type];
       if (isMeasure(mode)) c[mode] = c[mode].plus(D(link.quantity));
       // Stock the invoice itself shipped counts as delivered on the order.
-      if (cfg.targets.DELIVERY_NOTE && link.toDocument.type !== "DELIVERY_NOTE" && link.toLine) c.qtyDelivered = c.qtyDelivered.plus(D(link.toLine.qtyDelivered));
+      if (cfg.targets[m.receipt] && link.toDocument.type !== m.receipt && link.toLine) c.qtyDelivered = c.qtyDelivered.plus(D(link.toLine.qtyDelivered));
       // Order → delivery → invoice: the order is invoiced too.
-      if (source.type === "SALE_ORDER" && link.toDocument.type === "DELIVERY_NOTE" && link.toLine) {
+      if (source.type === m.order && link.toDocument.type === m.receipt && link.toLine) {
         for (const onward of link.toLine.linksFrom) {
-          if (LIVE_SET.has(onward.toDocument.status) && onward.toDocument.type === "INVOICE") c.qtyInvoiced = c.qtyInvoiced.plus(D(onward.quantity));
+          if (LIVE_SET.has(onward.toDocument.status) && onward.toDocument.type === m.bill) c.qtyInvoiced = c.qtyInvoiced.plus(D(onward.quantity));
         }
       }
     }

@@ -6,7 +6,7 @@ import { applyCreditSchema, documentSchema, sendDocumentSchema, voidDocumentSche
 import { DOC_TYPES } from "@/lib/documents/config";
 import { ForbiddenError, NotFoundError } from "@/lib/errors";
 import { defineAction, idInput } from "@/server/action";
-import { applyCredit, removeApplication } from "@/server/services/documents/apply";
+import { applicationSourceId, applyCredit, removeApplication } from "@/server/services/documents/apply";
 import { approveDocument, cancelDocument, voidDocument } from "@/server/services/documents/post";
 import { deleteDraft, saveDocument } from "@/server/services/documents/save";
 import { documentTypeOf } from "@/server/services/documents/queries";
@@ -14,8 +14,8 @@ import { sendDocument } from "@/server/services/documents/send";
 import { type TenantContext, requirePermission } from "@/server/tenant";
 
 /*
- * Sales documents. Purchase documents (Phase 4) get their own exports with the
- * purchase permission; the services are shared.
+ * Sales documents. Purchase documents have their own exports with the purchase
+ * permission in ./purchases.ts; the services are shared.
  */
 /** These actions carry the sales permission, so they may only touch sales documents. */
 async function salesOnly(ctx: TenantContext, idOrType: { id?: string; type?: string }) {
@@ -38,4 +38,9 @@ export const cancelSalesDocument = defineAction(voidDocumentSchema, ["sales", "e
 export const deleteSalesDraft = defineAction(idInput, ["sales", "delete"], async (ctx, { id }) => (await salesOnly(ctx, { id }), deleteDraft(ctx, id)));
 export const sendSalesDocument = defineAction(sendDocumentSchema, ["sales", "view"], async (ctx, input) => (await salesOnly(ctx, { id: input.id }), sendDocument(ctx, input)));
 export const applySalesCredit = defineAction(applyCreditSchema, ["sales", "edit"], async (ctx, input) => (await salesOnly(ctx, { id: input.sourceId }), applyCredit(ctx, input)));
-export const removeSalesApplication = defineAction(z.object({ id: z.string().min(1) }), ["sales", "edit"], async (ctx, { id }) => removeApplication(ctx, id));
+export const removeSalesApplication = defineAction(z.object({ id: z.string().min(1) }), ["sales", "edit"], async (ctx, { id }) => {
+  const sourceId = await applicationSourceId(ctx, id);
+  if (!sourceId) throw new NotFoundError("Application");
+  await salesOnly(ctx, { id: sourceId });
+  return removeApplication(ctx, id);
+});

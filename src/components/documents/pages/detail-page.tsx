@@ -50,7 +50,7 @@ export async function DocumentDetailPage({
   const live = !["DRAFT", "VOID", "CANCELLED"].includes(doc.status);
   const late = cfg.receivable && ["APPROVED", "SENT", "PARTIAL"].includes(doc.status) ? daysOverdue(doc.dueDate, new Date(today)) : 0;
 
-  const canApply = (cfg.credit || cfg.type === "ADVANCE_INVOICE") && live && perms.edit;
+  const canApply = (cfg.credit || cfg.type === "ADVANCE_INVOICE" || cfg.type === "ADVANCE_BILL") && live && perms.edit;
   const [activity, credit, invoices] = await Promise.all([
     documentActivity(ctx, doc.id),
     canApply ? creditAvailable(ctx, doc.id) : Promise.resolve(null),
@@ -87,6 +87,7 @@ export async function DocumentDetailPage({
                 today={today}
                 decimals={ctx.decimalPlaces}
                 action={applyAction}
+                noun={cfg.direction === "SALES" ? "invoice" : "bill"}
                 invoices={invoices.map((i) => ({ id: i.id, number: i.number, date: f.date(i.date), due: i.dueDate ? f.date(i.dueDate) : "—", open: i.open.toFixed(2) }))}
               />
             ) : null}
@@ -220,7 +221,7 @@ export async function DocumentDetailPage({
 
       {doc.notes || doc.terms || doc.internalNotes ? (
         <div className="grid gap-6 md:grid-cols-2">
-          {doc.notes ? <Panel title="Note to customer"><p className="text-sm whitespace-pre-line">{doc.notes}</p></Panel> : null}
+          {doc.notes ? <Panel title={cfg.direction === "SALES" ? "Note to customer" : "Note to supplier"}><p className="text-sm whitespace-pre-line">{doc.notes}</p></Panel> : null}
           {doc.terms ? <Panel title="Terms"><p className="text-sm whitespace-pre-line">{doc.terms}</p></Panel> : null}
           {doc.internalNotes ? <Panel title="Internal note"><p className="text-sm whitespace-pre-line">{doc.internalNotes}</p></Panel> : null}
         </div>

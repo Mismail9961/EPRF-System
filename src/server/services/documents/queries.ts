@@ -9,7 +9,7 @@ import { D } from "@/lib/money";
 import { type TenantContext, scope } from "@/server/tenant";
 
 import { openAmount } from "./links";
-import { remaining } from "./lines";
+import { lineAccountTypes, remaining } from "./lines";
 
 export const DOCUMENT_SORTS = ["date", "number", "total", "dueDate", "createdAt"] as const;
 
@@ -101,7 +101,7 @@ export async function documentActivity(ctx: TenantContext, id: string) {
 }
 
 export async function documentFormOptions(ctx: TenantContext, cfg: DocTypeConfig) {
-  const [parties, items, taxRates, units, warehouses, org] = await Promise.all([
+  const [parties, items, taxRates, units, warehouses, org, accounts] = await Promise.all([
     db.party.findMany({
       where: { ...scope(ctx), isActive: true, type: { in: cfg.direction === "SALES" ? ["CUSTOMER", "BOTH"] : ["SUPPLIER", "BOTH"] } },
       orderBy: { name: "asc" },
@@ -116,6 +116,9 @@ export async function documentFormOptions(ctx: TenantContext, cfg: DocTypeConfig
     db.unit.findMany({ where: { ...scope(ctx), isActive: true }, orderBy: { name: "asc" }, select: { id: true, symbol: true } }),
     db.warehouse.findMany({ where: { ...scope(ctx), isActive: true }, orderBy: [{ isDefault: "desc" }, { name: "asc" }], select: { id: true, name: true } }),
     db.organization.findUnique({ where: { id: ctx.organizationId }, select: { defaultSalesTerms: true, defaultPurchaseTerms: true } }),
+    cfg.priced && !cfg.itemsOnly
+      ? db.ledgerAccount.findMany({ where: { ...scope(ctx), isActive: true, type: { in: lineAccountTypes(cfg) } }, orderBy: { code: "asc" }, select: { id: true, code: true, name: true } })
+      : Promise.resolve([]),
   ]);
   return {
     parties: parties.map((p) => ({ id: p.id, name: p.name, code: p.code, email: p.email, currency: p.currency, termDays: p.paymentTerm?.days ?? null })),
@@ -132,6 +135,7 @@ export async function documentFormOptions(ctx: TenantContext, cfg: DocTypeConfig
     taxRates: taxRates.map((t) => ({ id: t.id, name: t.name, rate: D(t.rate).toString() })),
     units: units.map((u) => ({ id: u.id, symbol: u.symbol })),
     warehouses,
+    accounts: accounts.map((a) => ({ id: a.id, label: `${a.code} · ${a.name}` })),
     defaultTerms: (cfg.direction === "SALES" ? org?.defaultSalesTerms : org?.defaultPurchaseTerms) ?? "",
   };
 }
@@ -173,6 +177,7 @@ export async function conversionSource(ctx: TenantContext, target: DocTypeConfig
             return {
               fromLineId: l.id,
               itemId: l.itemId ?? "",
+              accountId: l.ledgerAccountId ?? "",
               description: l.description,
               quantity: qty.toString(),
               unitId: l.unitId ?? "",

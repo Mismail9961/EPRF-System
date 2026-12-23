@@ -12,6 +12,7 @@ import { postJournal, reverseJournal, systemAccountIds } from "@/server/services
 import { type TenantContext, scope } from "@/server/tenant";
 
 import { LIVE, recomputeSource, refreshSettlement, sourcesOf } from "./links";
+import { postPurchase } from "./post-purchase";
 import { remaining } from "./lines";
 
 type Tx = Prisma.TransactionClient;
@@ -62,7 +63,9 @@ export async function approveInTx(tx: Tx, ctx: TenantContext, id: string) {
   await assertQuantities(tx, ctx, doc);
 
   let journalEntryId: string | null = null;
-  if (cfg.posts) {
+  if (cfg.posts && cfg.direction === "PURCHASE") {
+    journalEntryId = await postPurchase(tx, ctx, doc, cfg);
+  } else if (cfg.posts) {
     const acc = await systemAccountIds(tx, ctx.organizationId, [
       "ACCOUNTS_RECEIVABLE", "SALES", "SALES_RETURNS", "CUSTOMER_ADVANCES", "OUTPUT_TAX", "COST_OF_GOODS_SOLD", "INVENTORY",
     ]);
