@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Wallet } from "lucide-react";
 
 import { DetailList, Panel, Stat } from "@/components/common/display";
 import { StatusBadge } from "@/components/common/status-badge";
 import { ApplyCreditDialog } from "@/components/documents/apply-credit-dialog";
 import { DocumentActions, type DocumentActionHandlers } from "@/components/documents/document-actions";
 import { PageHeader, PageShell } from "@/components/layout/page-header";
+import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { daysOverdue } from "@/lib/aging";
 import { type DocTypeConfig, configFor, docBasePath, statusLabel } from "@/lib/documents/config";
@@ -16,6 +18,7 @@ import { can } from "@/lib/permissions";
 import { documentHref } from "@/lib/source-links";
 import { formatAddress, readAddress } from "@/lib/validations/parties";
 import { applicableInvoices, creditAvailable } from "@/server/services/documents/apply";
+import { openAmount as openAmountOf } from "@/server/services/documents/links";
 import { documentActivity, getDocument } from "@/server/services/documents/queries";
 import { getOrganization } from "@/server/services/settings";
 import type { TenantContext } from "@/server/tenant";
@@ -50,6 +53,11 @@ export async function DocumentDetailPage({
   const live = !["DRAFT", "VOID", "CANCELLED"].includes(doc.status);
   const late = cfg.receivable && ["APPROVED", "SENT", "PARTIAL"].includes(doc.status) ? daysOverdue(doc.dueDate, new Date(today)) : 0;
 
+  // Open items are settled from the bank: invoices are received, bills paid; credit notes are refunded the other way.
+  const open = ["APPROVED", "SENT", "PARTIAL"].includes(doc.status) && openAmountOf(doc).greaterThan(0);
+  const inbound = cfg.direction === "SALES" ? cfg.receivable : cfg.credit;
+  const settleHref = open && (cfg.receivable || cfg.credit) && can(ctx.permissions, "bank", "create") ? `/bank/${inbound ? "receive-payment" : "make-payment"}/new?document=${doc.id}` : null;
+  const settleLabel = cfg.credit ? (inbound ? "Receive refund" : "Refund") : inbound ? "Receive payment" : "Make payment";
   const canApply = (cfg.credit || cfg.type === "ADVANCE_INVOICE" || cfg.type === "ADVANCE_BILL") && live && perms.edit;
   const [activity, credit, invoices] = await Promise.all([
     documentActivity(ctx, doc.id),
@@ -91,6 +99,7 @@ export async function DocumentDetailPage({
                 invoices={invoices.map((i) => ({ id: i.id, number: i.number, date: f.date(i.date), due: i.dueDate ? f.date(i.dueDate) : "—", open: i.open.toFixed(2) }))}
               />
             ) : null}
+            {settleHref ? <Button asChild variant="outline"><Link href={settleHref}><Wallet className="size-4" aria-hidden="true" />{settleLabel}</Link></Button> : null}
             <DocumentActions doc={{ id: doc.id, type: doc.type, number: doc.number, status: doc.status }} can={perms} handlers={handlers} emailDefaults={emailDefaults} />
           </>
         }
@@ -159,7 +168,7 @@ export async function DocumentDetailPage({
                 </li>
               ))}
               {doc.allocations.map((a) => (
-                <li key={a.id}>Payment {a.payment.number}, {f.date(a.payment.date)}: {money(a.amount)}</li>
+                <li key={a.id}>Payment <Link className="hover:underline" href={`/bank/${a.payment.direction === "RECEIVE" ? "receive-payment" : "make-payment"}/${a.payment.id}`}>{a.payment.number}</Link>, {f.date(a.payment.date)}: {money(a.amount)}</li>
               ))}
             </ul>
           )}

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { auditLogExporter } from "./audit-log";
+import { paymentsMadeExporter, paymentsReceivedExporter, transfersExporter } from "./bank";
 import { documentExporters } from "./documents";
 import { expensesExporter } from "./expenses";
 import { itemsExporter } from "./items";
@@ -16,5 +17,8 @@ export const exporters: Record<string, Exporter> = {
   suppliers: suppliersExporter,
   items: itemsExporter,
   expenses: expensesExporter,
+  "payments-received": paymentsReceivedExporter,
+  "payments-made": paymentsMadeExporter,
+  transfers: transfersExporter,
   ...documentExporters,
 };

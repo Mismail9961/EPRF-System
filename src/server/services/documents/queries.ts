@@ -84,7 +84,7 @@ export async function getDocument(ctx: TenantContext, id: string) {
       linksFrom: { include: { toDocument: { select: { id: true, type: true, number: true, status: true, date: true, total: true } } }, distinct: ["toDocumentId"] },
       advancesGiven: { include: { appliedToDocument: { select: { id: true, type: true, number: true } } }, orderBy: { createdAt: "asc" } },
       advancesApplied: { include: { advanceDocument: { select: { id: true, type: true, number: true } } }, orderBy: { createdAt: "asc" } },
-      allocations: { include: { payment: { select: { id: true, number: true, date: true, status: true } } } },
+      allocations: { include: { payment: { select: { id: true, number: true, date: true, status: true, direction: true } } } },
     },
   });
   if (!doc) throw new NotFoundError("Document");

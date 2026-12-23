@@ -159,7 +159,7 @@ export async function voidDocument(ctx: TenantContext, id: string, reason: strin
     if (!cfg.posts) throw new ConflictError(`A ${cfg.one.toLowerCase()} is cancelled, not voided.`);
     if (doc.status === "DRAFT") throw new ConflictError("Drafts are deleted, not voided.");
     if (doc.status === "VOID") throw new ConflictError(`${doc.number} is already void.`);
-    if (doc._count.allocations > 0) throw new ConflictError(`Payments are applied to ${doc.number}. Remove them from the payment first.`);
+    if (doc._count.allocations > 0) throw new ConflictError(`Payments are applied to ${doc.number}. Void those payments first.`);
     if (doc._count.advancesGiven + doc._count.advancesApplied > 0) throw new ConflictError(`Credits or advances are applied to ${doc.number}. Remove those applications first.`);
     await assertNothingOnward(tx, ctx, id, doc.number);
 

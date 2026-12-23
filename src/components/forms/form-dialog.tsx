@@ -31,6 +31,7 @@ export function FormDialog<S extends z.ZodType<FieldValues, FieldValues>, R>({
   successMessage,
   children,
   wide,
+  redirectTo,
 }: {
   trigger: ReactNode;
   title: string;
@@ -42,6 +43,8 @@ export function FormDialog<S extends z.ZodType<FieldValues, FieldValues>, R>({
   successMessage?: string;
   children: ReactNode;
   wide?: boolean;
+  /** Where to go after a successful save, e.g. the record just created. */
+  redirectTo?: string | ((data: R) => string);
 }) {
   const [open, setOpen] = useState(false);
   const { form, onSubmit, formError, setFormError } = useActionForm({
@@ -49,6 +52,7 @@ export function FormDialog<S extends z.ZodType<FieldValues, FieldValues>, R>({
     defaultValues,
     action,
     successMessage,
+    redirectTo,
     onSuccess: () => setOpen(false),
   });
 

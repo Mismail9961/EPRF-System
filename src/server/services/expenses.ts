@@ -145,7 +145,7 @@ async function postExpenseInTx(tx: Tx, ctx: TenantContext, data: ExpenseData) {
   const posted = await postJournal(tx, ctx, {
     date: data.date,
     source: "EXPENSE",
-    sourceType: "EXPENSE",
+    sourceType: "Expense",
     sourceId: expense.id,
     memo: data.description ? `Expense ${number}: ${data.description}` : `Expense ${number}`,
     lines: buildExpenseLines({

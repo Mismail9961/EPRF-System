@@ -507,3 +507,27 @@ Where the spec was silent, Ledgerly follows QuickBooks / Zoho Books / Xero conve
   that has fallen due, each dated on its due date, one transaction per schedule so a
   failure in one does not block the others. Month steps keep the start day, clamped to
   month end.
+- **D32 — Payments.** One payment settles many invoices or bills. Receipts post
+  Dr Bank (net), Dr WHT Receivable / Cr AR (gross); payments post Dr AP / Cr Bank,
+  Cr WHT Payable. Each allocation clears its document at the document's rate and the
+  bank moves at the payment's rate; the difference is realised exchange gain or loss.
+  What is not allocated stays on the party's control account (a customer's in AR, a
+  supplier's in AP) as unapplied, and can be applied later to documents on that same
+  control account without a journal. Foreign payments are allocated when recorded.
+  Credit notes are refunded with a payment the other way (a refund invoice by a
+  payment out, a refund bill by a receipt). Documents being allocated are row-locked.
+  A payment with allocations blocks voiding its documents; voiding the payment
+  reverses its journal, releases its allocations and cancels its cheque.
+- **D33 — Bank transactions are derived from the ledger.** A bank account's
+  register is built from the journal lines on its ledger account, one row per journal
+  entry, so manual journals and reversals appear without special cases. Rows are
+  synced on read under an advisory lock. Transfers and bank entries move base
+  currency only; foreign-currency moves are journals at the bank's rate.
+- **D34 — Reconciliation.** Opening is the last completed statement balance. Ticks
+  save immediately; completing requires a zero difference and stamps the cleared
+  date. Only the latest completed reconciliation of an account can be reopened.
+  Imported CSV statement lines are de-duplicated on date, amount and description,
+  auto-matched only when exactly one unreconciled transaction has the same amount
+  within five days, and a line with nothing in the books (charges, interest) is
+  posted from the statement as a bank entry and matched in one step. A bounced or
+  cancelled cheque voids its payment.

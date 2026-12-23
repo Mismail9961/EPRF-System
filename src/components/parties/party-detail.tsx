@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { FileDown, Pencil, Plus } from "lucide-react";
+import { FileDown, Pencil, Plus, Wallet } from "lucide-react";
 
 import { DateRangeForm } from "@/components/common/date-range-form";
 import { DetailList, Panel, Stat } from "@/components/common/display";
@@ -68,6 +68,9 @@ export async function PartyDetailPage({
             ) : null}
             {kind === "SUPPLIER" && party.isActive && can(ctx.permissions, "purchase", "create") ? (
               <Button asChild variant="outline"><Link href={`/purchase/bill/new?party=${id}`}><Plus className="size-4" aria-hidden="true" />New bill</Link></Button>
+            ) : null}
+            {party.isActive && can(ctx.permissions, "bank", "create") ? (
+              <Button asChild variant="outline"><Link href={`/bank/${kind === "CUSTOMER" ? "receive-payment" : "make-payment"}/new?party=${id}`}><Wallet className="size-4" aria-hidden="true" />{kind === "CUSTOMER" ? "Receive payment" : "Make payment"}</Link></Button>
             ) : null}
             {canEdit ? <Button asChild><Link href={`${base}/edit`}><Pencil className="size-4" aria-hidden="true" />Edit</Link></Button> : null}
           </>
