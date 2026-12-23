@@ -531,3 +531,17 @@ Where the spec was silent, Ledgerly follows QuickBooks / Zoho Books / Xero conve
   within five days, and a line with nothing in the books (charges, interest) is
   posted from the statement as a bank entry and matched in one step. A bounced or
   cancelled cheque voids its payment.
+- **D35 — Inventory operations.** Adjustments post straight away: increases come in
+  at the cost entered (default: the current average; refused at zero cost), decreases
+  leave at the average, and one journal carries the net change in value per inventory
+  account against Stock Adjustment. A stock count enters the counted quantity and the
+  form derives the change from what the warehouse holds. A revaluation changes an
+  item's average without moving quantity, writing a zero-quantity movement with the
+  change in value; it is corrected by revaluing again, not voided. Warehouse transfers
+  leave at the average and arrive carrying exactly that value, so the average and the
+  ledger do not move and no journal is written. Voids replay movements at their exact
+  original value (reversals only), so stock valuation and the reversed journal agree
+  and the remaining stock re-averages as if the voided movement never happened. Stock
+  on hand shows total valuation beside the Inventory ledger balance so any drift is
+  visible. When an issue takes an item's company-wide quantity to its reorder level or
+  below, everyone with inventory access gets a notification.

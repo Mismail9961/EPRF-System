@@ -114,7 +114,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
               </TableBody>
             </Table>
           </Panel>
-          <Panel title="Recent stock movements" bodyClassName="p-0">
+          <Panel title="Recent stock movements" bodyClassName="p-0" actions={<Link className="text-muted-foreground hover:text-foreground text-sm underline" href={`/inventory/ledger?item=${item.id}`}>Full stock ledger</Link>}>
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>

@@ -4,6 +4,7 @@ import { auditLogExporter } from "./audit-log";
 import { paymentsMadeExporter, paymentsReceivedExporter, transfersExporter } from "./bank";
 import { documentExporters } from "./documents";
 import { expensesExporter } from "./expenses";
+import { stockLedgerExporter, stockOnHandExporter } from "./inventory";
 import { itemsExporter } from "./items";
 import { journalsExporter } from "./journals";
 import { customersExporter, suppliersExporter } from "./parties";
@@ -20,5 +21,7 @@ export const exporters: Record<string, Exporter> = {
   "payments-received": paymentsReceivedExporter,
   "payments-made": paymentsMadeExporter,
   transfers: transfersExporter,
+  "stock-on-hand": stockOnHandExporter,
+  "stock-ledger": stockLedgerExporter,
   ...documentExporters,
 };

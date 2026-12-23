@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { applyInbound, applyOutbound, costState } from "@/server/posting/costing";
+import { applyInbound, applyOutbound, applyRevaluation, costState } from "@/server/posting/costing";
 
 describe("weighted-average costing", () => {
   it("averages two receipts", () => {
@@ -61,5 +61,39 @@ describe("item opening stock posting", () => {
     expect(r.totalCredit).toBe("1650.0000");
     expect(lines[0]).toMatchObject({ accountId: "inv", debit: "1650.0000" });
     expect(s.avgCost.equals(D("110"))).toBe(true);
+  });
+
+  it("voiding a receipt takes out exactly what it brought in and re-averages the rest", () => {
+    let s = applyInbound(costState(0, 0), 10, 100); // 1,000
+    s = applyInbound(s, 10, 10); // +100 → 1,100 / 20 = 55
+    expect(s.avgCost.toFixed(2)).toBe("55.00");
+    const voided = applyOutbound(s, 10, "1000");
+    expect(voided.movementValue.toFixed(4)).toBe("1000.0000");
+    expect(voided.value.toFixed(4)).toBe("100.0000");
+    expect(voided.avgCost.toFixed(2)).toBe("10.00");
+  });
+
+  it("voiding an issue brings back exactly the value that left", () => {
+    let s = applyInbound(costState(0, 0), 3, 10);
+    s = applyInbound(s, 1, 11); // 41 / 4
+    const out = applyOutbound(s, 4); // the last unit takes the remainder: 41
+    const back = applyInbound(out, 4, out.unitCost, out.movementValue);
+    expect(back.value.toFixed(4)).toBe("41.0000");
+    expect(back.avgCost.toFixed(4)).toBe("10.2500");
+  });
+
+  it("falls back to the average when an exact reversal would leave negative value", () => {
+    const s = costState(5, 10); // 50
+    const out = applyOutbound(s, 2, "80");
+    expect(out.movementValue.toFixed(4)).toBe("20.0000");
+  });
+
+  it("revalues to a new average without moving quantity", () => {
+    const s = costState(8, 12.5); // 100
+    const r = applyRevaluation(s, 15);
+    expect(r.quantity.toFixed(4)).toBe("8.0000");
+    expect(r.value.toFixed(4)).toBe("120.0000");
+    expect(r.movementValue.toFixed(4)).toBe("20.0000");
+    expect(applyRevaluation(s, 10).movementValue.toFixed(4)).toBe("-20.0000");
   });
 });
