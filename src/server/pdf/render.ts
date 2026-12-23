@@ -29,7 +29,7 @@ async function inlineImage(url: string | null): Promise<string | null> {
   }
 }
 
-async function company(ctx: TenantContext): Promise<PdfCompany> {
+export async function company(ctx: TenantContext): Promise<PdfCompany> {
   const o = await db.organization.findUniqueOrThrow({ where: { id: ctx.organizationId } });
   const address = [o.addressLine1, o.addressLine2, [o.city, o.state, o.postalCode].filter(Boolean).join(" ")].filter(Boolean).join(", ");
   return {

@@ -41,7 +41,7 @@ export interface PdfStatementModel {
   aging: { label: string; value: string }[];
 }
 
-const s = StyleSheet.create({
+export const pdfStyles = StyleSheet.create({
   page: { paddingTop: 36, paddingBottom: 56, paddingHorizontal: 40, fontSize: 9, fontFamily: "Helvetica", color: "#1f2937", lineHeight: 1.35 },
   head: { flexDirection: "row", justifyContent: "space-between", marginBottom: 18 },
   logo: { width: 96, height: 48, objectFit: "contain", marginBottom: 6 },
@@ -67,27 +67,27 @@ const s = StyleSheet.create({
   footer: { position: "absolute", bottom: 24, left: 40, right: 40, flexDirection: "row", justifyContent: "space-between", fontSize: 7.5, color: "#9ca3af" },
 });
 
-function Letterhead({ company, title, number, status }: { company: PdfCompany; title: string; number?: string; status?: string | null }) {
+export function Letterhead({ company, title, number, status }: { company: PdfCompany; title: string; number?: string; status?: string | null }) {
   return (
-    <View style={s.head}>
+    <View style={pdfStyles.head}>
       <View style={{ maxWidth: 280 }}>
         {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf's Image has no alt; the company name follows as text */}
-        {company.logo ? <Image src={company.logo} style={s.logo} /> : null}
-        <Text style={s.company}>{company.name}</Text>
-        {company.lines.map((l) => <Text key={l} style={s.muted}>{l}</Text>)}
+        {company.logo ? <Image src={company.logo} style={pdfStyles.logo} /> : null}
+        <Text style={pdfStyles.company}>{company.name}</Text>
+        {company.lines.map((l) => <Text key={l} style={pdfStyles.muted}>{l}</Text>)}
       </View>
       <View>
-        <Text style={[s.title, { color: company.accent }]}>{title}</Text>
-        {number ? <Text style={s.number}>{number}</Text> : null}
-        {status ? <Text style={[s.badge, { borderColor: company.accent, color: company.accent }]}>{status}</Text> : null}
+        <Text style={[pdfStyles.title, { color: company.accent }]}>{title}</Text>
+        {number ? <Text style={pdfStyles.number}>{number}</Text> : null}
+        {status ? <Text style={[pdfStyles.badge, { borderColor: company.accent, color: company.accent }]}>{status}</Text> : null}
       </View>
     </View>
   );
 }
 
-function Footer({ company }: { company: PdfCompany }) {
+export function Footer({ company }: { company: PdfCompany }) {
   return (
-    <View style={s.footer} fixed>
+    <View style={pdfStyles.footer} fixed>
       <Text>{company.footer ?? company.name}</Text>
       <Text render={({ pageNumber, totalPages }) => `Page ${pageNumber} of ${totalPages}`} />
     </View>
@@ -96,9 +96,9 @@ function Footer({ company }: { company: PdfCompany }) {
 
 function Party({ label, party }: { label: string; party: { name: string; lines: string[] } }) {
   return (
-    <View style={s.block}>
-      <Text style={s.label}>{label}</Text>
-      <Text style={s.strong}>{party.name}</Text>
+    <View style={pdfStyles.block}>
+      <Text style={pdfStyles.label}>{label}</Text>
+      <Text style={pdfStyles.strong}>{party.name}</Text>
       {party.lines.map((l) => <Text key={l}>{l}</Text>)}
     </View>
   );
@@ -108,67 +108,67 @@ export function DocumentPdf({ m }: { m: PdfDocumentModel }) {
   const w = { no: 22, qty: 50, rate: 62, disc: m.columns.discount ? 50 : 0, tax: m.columns.tax ? 56 : 0, amount: 72 };
   return (
     <Document title={`${m.title} ${m.number}`} author={m.company.name}>
-      <Page size="A4" style={s.page}>
+      <Page size="A4" style={pdfStyles.page}>
         <Letterhead company={m.company} title={m.title} number={m.number} status={m.status} />
-        <View style={s.blocks}>
+        <View style={pdfStyles.blocks}>
           <Party label={m.partyLabel} party={m.party} />
           {m.shipTo ? <Party label="Ship to" party={m.shipTo} /> : null}
-          <View style={s.block}>
+          <View style={pdfStyles.block}>
             {m.meta.map((x) => (
-              <View key={x.label} style={s.metaRow}>
-                <Text style={s.muted}>{x.label}</Text>
+              <View key={x.label} style={pdfStyles.metaRow}>
+                <Text style={pdfStyles.muted}>{x.label}</Text>
                 <Text>{x.value}</Text>
               </View>
             ))}
           </View>
         </View>
 
-        <View style={s.table}>
-          <View style={[s.th, { backgroundColor: m.company.accent }]} fixed>
+        <View style={pdfStyles.table}>
+          <View style={[pdfStyles.th, { backgroundColor: m.company.accent }]} fixed>
             <Text style={{ width: w.no }}>#</Text>
             <Text style={{ flex: 1 }}>Description</Text>
-            <Text style={[s.right, { width: w.qty }]}>Qty</Text>
-            {m.priced ? <Text style={[s.right, { width: w.rate }]}>Rate</Text> : null}
-            {m.priced && w.disc ? <Text style={[s.right, { width: w.disc }]}>Discount</Text> : null}
-            {m.priced && w.tax ? <Text style={[s.right, { width: w.tax }]}>Tax</Text> : null}
-            {m.priced ? <Text style={[s.right, { width: w.amount }]}>Amount</Text> : null}
+            <Text style={[pdfStyles.right, { width: w.qty }]}>Qty</Text>
+            {m.priced ? <Text style={[pdfStyles.right, { width: w.rate }]}>Rate</Text> : null}
+            {m.priced && w.disc ? <Text style={[pdfStyles.right, { width: w.disc }]}>Discount</Text> : null}
+            {m.priced && w.tax ? <Text style={[pdfStyles.right, { width: w.tax }]}>Tax</Text> : null}
+            {m.priced ? <Text style={[pdfStyles.right, { width: w.amount }]}>Amount</Text> : null}
           </View>
           {m.lines.map((l) => (
-            <View key={l.no} style={s.tr} wrap={false}>
+            <View key={l.no} style={pdfStyles.tr} wrap={false}>
               <Text style={{ width: w.no }}>{l.no}</Text>
               <View style={{ flex: 1, paddingRight: 6 }}>
                 <Text>{l.description}</Text>
-                {l.detail ? <Text style={[s.muted, { fontSize: 7.5 }]}>{l.detail}</Text> : null}
+                {l.detail ? <Text style={[pdfStyles.muted, { fontSize: 7.5 }]}>{l.detail}</Text> : null}
               </View>
-              <Text style={[s.right, { width: w.qty }]}>{l.quantity}</Text>
-              {m.priced ? <Text style={[s.right, { width: w.rate }]}>{l.rate}</Text> : null}
-              {m.priced && w.disc ? <Text style={[s.right, { width: w.disc }]}>{l.discount}</Text> : null}
-              {m.priced && w.tax ? <Text style={[s.right, { width: w.tax }]}>{l.tax}</Text> : null}
-              {m.priced ? <Text style={[s.right, { width: w.amount }]}>{l.amount}</Text> : null}
+              <Text style={[pdfStyles.right, { width: w.qty }]}>{l.quantity}</Text>
+              {m.priced ? <Text style={[pdfStyles.right, { width: w.rate }]}>{l.rate}</Text> : null}
+              {m.priced && w.disc ? <Text style={[pdfStyles.right, { width: w.disc }]}>{l.discount}</Text> : null}
+              {m.priced && w.tax ? <Text style={[pdfStyles.right, { width: w.tax }]}>{l.tax}</Text> : null}
+              {m.priced ? <Text style={[pdfStyles.right, { width: w.amount }]}>{l.amount}</Text> : null}
             </View>
           ))}
         </View>
 
         {m.totals.length > 0 ? (
-          <View style={s.totals} wrap={false}>
+          <View style={pdfStyles.totals} wrap={false}>
             {m.totals.map((t) => (
-              <View key={t.label} style={[s.totalRow, ...(t.strong ? [s.grand] : [])]}>
+              <View key={t.label} style={[pdfStyles.totalRow, ...(t.strong ? [pdfStyles.grand] : [])]}>
                 <Text>{t.label}</Text>
                 <Text>{t.value}</Text>
               </View>
             ))}
           </View>
         ) : null}
-        {m.amountInWords ? <Text style={s.words}>Amount in words: {m.amountInWords}</Text> : null}
+        {m.amountInWords ? <Text style={pdfStyles.words}>Amount in words: {m.amountInWords}</Text> : null}
         {m.notes ? (
-          <View style={s.section} wrap={false}>
-            <Text style={s.label}>Notes</Text>
+          <View style={pdfStyles.section} wrap={false}>
+            <Text style={pdfStyles.label}>Notes</Text>
             <Text>{m.notes}</Text>
           </View>
         ) : null}
         {m.terms ? (
-          <View style={s.section} wrap={false}>
-            <Text style={s.label}>Terms and conditions</Text>
+          <View style={pdfStyles.section} wrap={false}>
+            <Text style={pdfStyles.label}>Terms and conditions</Text>
             <Text>{m.terms}</Text>
           </View>
         ) : null}
@@ -181,46 +181,46 @@ export function DocumentPdf({ m }: { m: PdfDocumentModel }) {
 export function StatementPdf({ m }: { m: PdfStatementModel }) {
   return (
     <Document title={`Statement ${m.party.name}`} author={m.company.name}>
-      <Page size="A4" style={s.page}>
+      <Page size="A4" style={pdfStyles.page}>
         <Letterhead company={m.company} title="Statement of account" number={m.period} />
-        <View style={s.blocks}>
+        <View style={pdfStyles.blocks}>
           <Party label="Statement for" party={m.party} />
-          <View style={s.block}>
+          <View style={pdfStyles.block}>
             {m.summary.map((x) => (
-              <View key={x.label} style={s.metaRow}>
-                <Text style={s.muted}>{x.label}</Text>
-                <Text style={s.strong}>{x.value}</Text>
+              <View key={x.label} style={pdfStyles.metaRow}>
+                <Text style={pdfStyles.muted}>{x.label}</Text>
+                <Text style={pdfStyles.strong}>{x.value}</Text>
               </View>
             ))}
-            <Text style={[s.muted, { marginTop: 4 }]}>Amounts in {m.currency}</Text>
+            <Text style={[pdfStyles.muted, { marginTop: 4 }]}>Amounts in {m.currency}</Text>
           </View>
         </View>
-        <View style={s.table}>
-          <View style={[s.th, { backgroundColor: m.company.accent }]} fixed>
+        <View style={pdfStyles.table}>
+          <View style={[pdfStyles.th, { backgroundColor: m.company.accent }]} fixed>
             <Text style={{ width: 62 }}>Date</Text>
             <Text style={{ width: 78 }}>Reference</Text>
             <Text style={{ flex: 1 }}>Details</Text>
-            <Text style={[s.right, { width: 70 }]}>Debit</Text>
-            <Text style={[s.right, { width: 70 }]}>Credit</Text>
-            <Text style={[s.right, { width: 76 }]}>Balance</Text>
+            <Text style={[pdfStyles.right, { width: 70 }]}>Debit</Text>
+            <Text style={[pdfStyles.right, { width: 70 }]}>Credit</Text>
+            <Text style={[pdfStyles.right, { width: 76 }]}>Balance</Text>
           </View>
           {m.rows.map((r, i) => (
-            <View key={i} style={s.tr} wrap={false}>
+            <View key={i} style={pdfStyles.tr} wrap={false}>
               <Text style={{ width: 62 }}>{r.date}</Text>
               <Text style={{ width: 78 }}>{r.reference}</Text>
               <Text style={{ flex: 1, paddingRight: 6 }}>{r.description}</Text>
-              <Text style={[s.right, { width: 70 }]}>{r.debit}</Text>
-              <Text style={[s.right, { width: 70 }]}>{r.credit}</Text>
-              <Text style={[s.right, { width: 76 }]}>{r.balance}</Text>
+              <Text style={[pdfStyles.right, { width: 70 }]}>{r.debit}</Text>
+              <Text style={[pdfStyles.right, { width: 70 }]}>{r.credit}</Text>
+              <Text style={[pdfStyles.right, { width: 76 }]}>{r.balance}</Text>
             </View>
           ))}
         </View>
         {m.aging.length > 0 ? (
-          <View style={[s.section, { flexDirection: "row", borderWidth: 0.5, borderColor: "#e5e7eb" }]} wrap={false}>
+          <View style={[pdfStyles.section, { flexDirection: "row", borderWidth: 0.5, borderColor: "#e5e7eb" }]} wrap={false}>
             {m.aging.map((a) => (
               <View key={a.label} style={{ flex: 1, padding: 6 }}>
-                <Text style={s.label}>{a.label}</Text>
-                <Text style={s.strong}>{a.value}</Text>
+                <Text style={pdfStyles.label}>{a.label}</Text>
+                <Text style={pdfStyles.strong}>{a.value}</Text>
               </View>
             ))}
           </View>

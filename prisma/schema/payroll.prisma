@@ -71,6 +71,17 @@ enum AttendanceStatus {
   WEEKEND
 }
 
+/// What a payslip line is, so posting never has to infer it from a name.
+enum PayslipLineRole {
+  BASIC
+  COMPONENT
+  OVERTIME
+  ABSENCE
+  PF
+  TAX
+  LOAN
+}
+
 enum LeaveRequestStatus {
   PENDING
   APPROVED
@@ -220,6 +231,7 @@ model EmployeeLoan {
   ledgerAccount LedgerAccount? @relation(fields: [ledgerAccountId], references: [id], onDelete: SetNull)
 
   installments LoanInstallment[]
+  payslipLines PayslipLine[]
 
   @@unique([organizationId, number])
   @@index([organizationId, employeeId, status])
@@ -376,13 +388,19 @@ model PayslipLine {
   id          String        @id @default(cuid())
   payslipId   String
   componentId String?
-  name        String
-  kind        ComponentKind
-  amount      Decimal       @db.Decimal(18, 4)
-  sortOrder   Int           @default(0)
+  name            String
+  kind            ComponentKind
+  role            PayslipLineRole @default(COMPONENT)
+  amount          Decimal         @db.Decimal(18, 4)
+  /// The account the line posts to, fixed when the payslip is calculated.
+  ledgerAccountId String?
+  loanId          String?
+  sortOrder       Int             @default(0)
 
-  payslip   Payslip          @relation(fields: [payslipId], references: [id], onDelete: Cascade)
-  component SalaryComponent? @relation(fields: [componentId], references: [id], onDelete: SetNull)
+  payslip       Payslip          @relation(fields: [payslipId], references: [id], onDelete: Cascade)
+  component     SalaryComponent? @relation(fields: [componentId], references: [id], onDelete: SetNull)
+  ledgerAccount LedgerAccount?   @relation(fields: [ledgerAccountId], references: [id], onDelete: Restrict)
+  loan          EmployeeLoan?    @relation(fields: [loanId], references: [id], onDelete: Restrict)
 
   @@index([payslipId])
   @@map("payslip_line")

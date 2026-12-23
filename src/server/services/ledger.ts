@@ -24,7 +24,7 @@ import {
 import { nextNumber } from "@/server/services/numbering";
 import type { TenantContext } from "@/server/tenant";
 
-type Tx = Prisma.TransactionClient;
+export type Tx = Prisma.TransactionClient;
 
 /**
  * THE posting engine (PLAN.md §5).

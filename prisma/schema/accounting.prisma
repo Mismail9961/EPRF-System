@@ -125,6 +125,7 @@ model LedgerAccount {
   recurringExpenses RecurringExpense[]
   salaryComponents  SalaryComponent[]
   employeeLoans     EmployeeLoan[]
+  payslipLines      PayslipLine[]
 
   @@unique([organizationId, code])
   @@unique([organizationId, systemKey])

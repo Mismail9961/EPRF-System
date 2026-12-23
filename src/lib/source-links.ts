@@ -45,6 +45,8 @@ export function sourceHref(
       return party?.type === "SUPPLIER" ? `/suppliers/${id}` : `/customers/${id}`;
     case "Item":
       return `/items/${id}`;
+    case "EmployeeLoan":
+      return `/employees/loans/${id}`;
     case "BankAccount":
       return `/bank/accounts/${id}`;
     default:
