@@ -105,7 +105,7 @@ export default async function AccountPage({
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Stat label={`Balance today (${nature.toLowerCase()} side)`} value={f.signed(account.balance)} />
         <Stat label="Total debits" value={f.amount(account.totalDebit)} />
         <Stat label="Total credits" value={f.amount(account.totalCredit)} />
@@ -129,7 +129,7 @@ export default async function AccountPage({
             Showing the first {LEDGER_ROW_LIMIT.toLocaleString()} lines. Narrow the dates to see the rest; the closing balance below covers only the lines shown.
           </p>
         ) : null}
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>

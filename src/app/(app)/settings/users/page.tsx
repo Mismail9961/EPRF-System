@@ -99,7 +99,7 @@ export default async function UsersPage() {
       ) : null}
 
       <Panel title="What each role can do" bodyClassName="p-0">
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>

@@ -59,7 +59,7 @@ export default async function AuditEntryPage({ params }: { params: Promise<{ id:
       </Panel>
       {changed.length > 0 ? (
         <Panel title={before && after ? `Changed fields (${changed.length})` : "Recorded values"} bodyClassName="p-0">
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>

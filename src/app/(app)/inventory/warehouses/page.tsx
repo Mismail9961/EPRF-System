@@ -31,7 +31,7 @@ export default async function WarehousesPage({ searchParams }: { searchParams: P
       {rows.length === 0 ? (
         <EmptyState icon={Warehouse} title="No warehouses" action={create} />
       ) : (
-        <div className="bg-card overflow-x-auto rounded-xl border">
+        <div className="relative bg-card overflow-x-auto rounded-xl border">
           <Table>
             <TableHeader>
               <TableRow>

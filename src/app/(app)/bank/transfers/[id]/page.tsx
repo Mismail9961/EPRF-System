@@ -51,7 +51,7 @@ export default async function TransferPage({ params }: { params: Promise<{ id: s
       <div>
         <StatusBadge status={t.voidedAt ? "VOID" : "POSTED"} label={t.voidedAt ? "Void" : "Posted"} />
       </div>
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Stat label="Arrived" value={f.money(t.amount)} hint={t.toBankAccount.name} />
         <Stat label="Bank charges" value={f.money(t.fee)} />
         <Stat label="Left the source" value={f.money(D(t.amount).plus(D(t.fee)))} hint={t.fromBankAccount.name} />

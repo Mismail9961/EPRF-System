@@ -57,7 +57,7 @@ export default async function PeriodsPage({ searchParams }: { searchParams: Prom
       {periods.length === 0 ? (
         <EmptyState title={`No periods in ${year}`} description="Add the year's periods in one go, or one at a time." />
       ) : (
-        <div className="overflow-x-auto rounded-lg border">
+        <div className="relative overflow-x-auto rounded-lg border">
           <Table>
             <TableHeader>
               <TableRow>

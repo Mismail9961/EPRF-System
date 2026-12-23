@@ -30,6 +30,7 @@ export interface PaymentPostingInput {
   amount: Numericish;
   /** Tax withheld by the payer, in payment currency. */
   withholding?: Numericish;
+  withholdingTaxRateId?: string | null;
   rate: Numericish;
   allocations: AllocationPosting[];
   accounts: {
@@ -76,7 +77,7 @@ export function buildPaymentLines(input: PaymentPostingInput): JournalLineInput[
 
   const receive = input.direction === "RECEIVE";
   side(receive, input.accounts.bank, bank);
-  side(receive, input.accounts.withholding, wht, { partyId: party });
+  side(receive, input.accounts.withholding, wht, { partyId: party, taxRateId: input.withholdingTaxRateId ?? undefined });
   for (const [accountId, amount] of control) side(!receive, accountId, amount, { partyId: party });
   // Gain is a credit, loss a debit, in either direction.
   side(false, input.accounts.exchange, diff, { description: `${memo} exchange difference` });

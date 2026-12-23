@@ -189,7 +189,8 @@ export const NAVIGATION: readonly NavEntry[] = [
       { title: "Payroll Periods", href: "/employees/periods", module: "payroll", keywords: ["month", "open", "close"] },
       { title: "Payroll Generation", href: "/employees/generation", module: "payroll", action: "create", keywords: ["run payroll", "generate"] },
       { title: "Salary Payments", href: "/employees/salary-payments", module: "payroll", keywords: ["pay salary", "payslip", "disburse"] },
-      { title: "Attendance", href: "/employees/attendance", module: "payroll", keywords: ["present", "absent", "leave", "overtime"] },
+      { title: "Attendance", href: "/employees/attendance", module: "payroll", keywords: ["present", "absent", "overtime"] },
+      { title: "Leave", href: "/employees/leave", module: "payroll", keywords: ["holiday", "annual leave", "sick leave", "balance", "request"] },
     ],
   },
   {

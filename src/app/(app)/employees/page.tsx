@@ -46,6 +46,7 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
         sort={p.sort}
         dir={p.dir}
         searchPlaceholder="Search name, code, phone or CNIC"
+        exportEntity="employees"
         filters={[
           { kind: "select", param: "status", label: "Status", options: [{ value: "ACTIVE", label: "Active" }, { value: "INACTIVE", label: "Inactive" }, { value: "TERMINATED", label: "Left" }] },
           { kind: "select", param: "department", label: "Department", options: units.departments },

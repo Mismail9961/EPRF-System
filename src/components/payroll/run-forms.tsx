@@ -1,14 +1,16 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { type ReactNode, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { FormProvider } from "react-hook-form";
+import { toast } from "sonner";
 
 import { ComboboxField, MoneyField, type Option, SelectField, TextField } from "@/components/forms/fields";
 import { FormDialog } from "@/components/forms/form-dialog";
 import { useActionForm } from "@/components/forms/use-action-form";
 import { Button } from "@/components/ui/button";
 import { oneOffSchema, runPayrollSchema } from "@/lib/validations/payroll";
-import { addOneOff, generateRun } from "@/server/actions/payroll";
+import { addOneOff, generateRun, setPayslipJob } from "@/server/actions/payroll";
 
 export function GenerateRunForm({ periods }: { periods: Option[] }) {
   const { form, onSubmit, formError } = useActionForm({
@@ -46,5 +48,31 @@ export function OneOffDialog({ trigger, runId, employees, components }: { trigge
       <MoneyField name="amount" label="Amount" required />
       <TextField name="note" label="Note" placeholder="Shown on the payslip, e.g. Eid bonus" className="sm:col-span-2" />
     </FormDialog>
+  );
+}
+
+/** Which job a payslip's cost is charged to. Saves on change. */
+export function PayslipJobSelect({ runId, payslipId, employee, jobId, jobs }: { runId: string; payslipId: string; employee: string; jobId: string; jobs: Option[] }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  return (
+    <select
+      aria-label={`Job for ${employee}`}
+      className="border-input bg-background focus-visible:ring-ring/50 mt-1 h-7 max-w-44 rounded border px-1 text-xs focus-visible:ring-[3px] focus-visible:outline-none"
+      defaultValue={jobId}
+      disabled={pending}
+      onChange={(e) => {
+        const next = e.target.value;
+        start(async () => {
+          const result = await setPayslipJob({ id: runId, payslipId, jobId: next });
+          if (result.ok) toast.success("Job saved.");
+          else toast.error(result.error);
+          router.refresh();
+        });
+      }}
+    >
+      <option value="">No job</option>
+      {jobs.map((j) => <option key={j.value} value={j.value}>{j.label}</option>)}
+    </select>
   );
 }

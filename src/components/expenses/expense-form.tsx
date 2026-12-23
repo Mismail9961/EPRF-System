@@ -19,6 +19,7 @@ export interface ExpenseFormOptions {
   accounts: Option[];
   taxRates: (Option & { rate: string })[];
   suppliers: Option[];
+  jobs: Option[];
   currency: string;
   decimals: number;
 }
@@ -95,6 +96,7 @@ export function ExpenseForm({ options, today }: { options: ExpenseFormOptions; t
       amount: "",
       taxRateId: "",
       partyId: "",
+      jobId: "",
       reference: "",
       description: "",
       receiptUrl: "",
@@ -111,6 +113,7 @@ export function ExpenseForm({ options, today }: { options: ExpenseFormOptions; t
         <SelectField name="bankAccountId" label="Paid from" options={options.banks} required />
         <ComboboxField name="expenseAccountId" label="Expense account" options={options.accounts} placeholder="Choose account" required />
         <ComboboxField name="partyId" label="Supplier" options={options.suppliers} allowEmpty placeholder="Optional" />
+        {options.jobs.length > 0 ? <ComboboxField name="jobId" label="Job" options={options.jobs} allowEmpty placeholder="Optional" /> : null}
         <MoneyField name="amount" label="Amount before tax" required />
         <SelectField name="taxRateId" label="Tax" options={options.taxRates} allowEmpty emptyLabel="No tax" />
         <Totals options={options} />

@@ -54,6 +54,12 @@ describe("payment posting", () => {
     expect(cr(l, "WHTP")).toBe("3000.00");
   });
 
+  it("tags the withholding line, and only that line, with its rate, so tax reports can find it", () => {
+    const l = buildPaymentLines({ direction: "PAY", partyId: "S1", number: "PMT-3", amount: "47000", withholding: "3000", withholdingTaxRateId: "WHT10", rate: 1, allocations: [{ controlAccountId: "AP", amount: "50000", rate: 1 }], accounts: payAcc });
+    balanced(l);
+    expect(l.filter((x) => x.taxRateId).map((x) => [x.accountId, x.taxRateId])).toEqual([["WHTP", "WHT10"]]);
+  });
+
   it("foreign payment at a higher rate than the bill: exchange loss", () => {
     const l = buildPaymentLines({ direction: "PAY", partyId: "S1", number: "PMT-2", amount: "100", rate: "281", allocations: [{ controlAccountId: "AP", amount: "100", rate: "278" }], accounts: payAcc });
     balanced(l);

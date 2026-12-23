@@ -71,7 +71,7 @@ export default async function JournalPage({ params }: { params: Promise<{ id: st
         />
       </Panel>
       <Panel title="Lines" bodyClassName="p-0">
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>

@@ -35,7 +35,7 @@ export default async function TaxTransactionsPage({ searchParams }: { searchPara
       <PageHeader title={rate.name} description={`Ledger lines tagged with this rate, ${f.date(parseDate(sp.from!))} to ${f.date(parseDate(sp.to!))}.`} />
       <DateRangeForm action="/tax-center/transactions" from={sp.from!} to={sp.to!} hidden={{ rate: rate.id }} />
       <Panel bodyClassName="p-0">
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>

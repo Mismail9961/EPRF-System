@@ -2,9 +2,11 @@ import "server-only";
 
 import { db } from "@/lib/db";
 import { ConflictError, ValidationError } from "@/lib/errors";
+import { D } from "@/lib/money";
 import type { AttendanceInput } from "@/lib/validations/payroll";
 import { decimalString, nullable, parseDate } from "@/lib/validations/common";
 import { recordAudit } from "@/server/audit";
+import type { Tx } from "@/server/services/ledger";
 import { type TenantContext, scope } from "@/server/tenant";
 
 /** Employees on the books on `date`, with what is already recorded for them that day. */
@@ -42,9 +44,9 @@ export async function attendanceSheet(ctx: TenantContext, isoDate: string) {
 }
 
 /** Attendance feeds payroll, so once a period's run is approved its days are fixed until the run is reopened. */
-async function lockingPeriod(ctx: TenantContext, date: Date) {
-  const period = await db.payrollPeriod.findFirst({
-    where: { ...scope(ctx), startDate: { lte: date }, endDate: { gte: date }, OR: [{ status: "CLOSED" }, { runs: { some: { status: { in: ["APPROVED", "POSTED", "PAID"] } } } }] },
+export async function lockingPeriod(ctx: TenantContext, date: Date, until: Date = date, tx: Tx | typeof db = db) {
+  const period = await tx.payrollPeriod.findFirst({
+    where: { ...scope(ctx), startDate: { lte: until }, endDate: { gte: date }, OR: [{ status: "CLOSED" }, { runs: { some: { status: { in: ["APPROVED", "POSTED", "PAID"] } } } }] },
     select: { name: true },
   });
   return period?.name ?? null;
@@ -106,7 +108,7 @@ export async function attendanceSummary(ctx: TenantContext, fromIso: string, toI
       absent: n("ABSENT"),
       paidLeave: mine.filter((r) => r.status === "LEAVE" && (!r.leaveType || r.leaveType.isPaid)).length,
       unpaidLeave: mine.filter((r) => r.status === "LEAVE" && r.leaveType && !r.leaveType.isPaid).length,
-      overtime: mine.reduce((s, r) => s + Number(r.overtimeHours.toString()), 0),
+      overtime: mine.reduce((s, r) => s.plus(D(r.overtimeHours)), D(0)),
     };
   });
 }

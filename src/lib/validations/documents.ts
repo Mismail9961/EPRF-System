@@ -21,10 +21,12 @@ export const documentLineSchema = z.object({
   discountType: z.enum(["PERCENT", "AMOUNT"]),
   discountValue: optionalMoney("Discount"),
   taxRateId: z.string().trim(),
+  /** Blank follows the document's job. */
+  jobId: z.string().trim(),
 });
 export type DocumentLineInput = z.infer<typeof documentLineSchema>;
 
-export const EMPTY_LINE: DocumentLineInput = { fromLineId: "", itemId: "", accountId: "", description: "", quantity: "1", unitId: "", rate: "", discountType: "PERCENT", discountValue: "", taxRateId: "" };
+export const EMPTY_LINE: DocumentLineInput = { fromLineId: "", itemId: "", accountId: "", description: "", quantity: "1", unitId: "", rate: "", discountType: "PERCENT", discountValue: "", taxRateId: "", jobId: "" };
 
 export const documentSchema = z
   .object({
@@ -39,6 +41,8 @@ export const documentSchema = z
     periodTo: optionalIsoDate("Period to"),
     reference: optionalText("Reference", 120),
     warehouseId: z.string().trim(),
+    /** Default job for every line. */
+    jobId: z.string().trim(),
     currency: z.string().trim().length(3, "Choose a currency."),
     exchangeRate: optionalMoney("Exchange rate"),
     notes: optionalText("Notes", 4000),

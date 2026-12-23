@@ -1,5 +1,6 @@
 import "server-only";
 
+import { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { configFor } from "@/lib/documents/config";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
@@ -24,6 +25,14 @@ const TARGETS: Record<string, ("INVOICE" | "ARREARS_INVOICE" | "BILL" | "ARREARS
 };
 const isRefund = (type: string) => type === "REFUND_INVOICE" || type === "REFUND_BILL";
 const isAdvance = (type: string) => type === "ADVANCE_INVOICE" || type === "ADVANCE_BILL";
+
+/**
+ * Lock the credit and what it settles, so that a payment or another credit
+ * arriving at the same moment waits and then sees the new open amounts.
+ * Ordered by id, so two callers can never hold each other's rows.
+ */
+const lockDocuments = (tx: Prisma.TransactionClient, ctx: TenantContext, ids: string[]) =>
+  tx.$queryRaw`SELECT id FROM "document" WHERE "organizationId" = ${ctx.organizationId} AND id IN (${Prisma.join(ids)}) ORDER BY id FOR UPDATE`;
 
 /** What a credit note or advance still has to give. */
 export async function creditAvailable(ctx: TenantContext, sourceId: string) {
@@ -51,6 +60,7 @@ export async function applicableInvoices(ctx: TenantContext, sourceId: string) {
  */
 export async function applyCredit(ctx: TenantContext, input: ApplyCreditInput) {
   return db.$transaction(async (tx) => {
+    await lockDocuments(tx, ctx, [input.sourceId, ...input.allocations.map((a) => a.documentId)]);
     const src = await tx.document.findFirst({ where: { id: input.sourceId, ...scope(ctx) }, include: { advancesGiven: { select: { amount: true } } } });
     if (!src) throw new NotFoundError("Document");
     const targets = TARGETS[src.type];
@@ -114,6 +124,9 @@ export async function applicationSourceId(ctx: TenantContext, applicationId: str
 /** Undo one application: journal reversed (advances), amounts restored. */
 export async function removeApplication(ctx: TenantContext, applicationId: string) {
   return db.$transaction(async (tx) => {
+    const ends = await tx.advanceAdjustment.findFirst({ where: { id: applicationId, ...scope(ctx) }, select: { advanceDocumentId: true, appliedToDocumentId: true } });
+    if (!ends) throw new NotFoundError("Application");
+    await lockDocuments(tx, ctx, [ends.advanceDocumentId, ends.appliedToDocumentId]);
     const app = await tx.advanceAdjustment.findFirst({
       where: { id: applicationId, ...scope(ctx) },
       include: { advanceDocument: true, appliedToDocument: true },

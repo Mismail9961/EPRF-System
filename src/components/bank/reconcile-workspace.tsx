@@ -74,9 +74,9 @@ export function ReconcileWorkspace({ reconciliationId, editable, transactions, o
   const balanced = totals.difference.isZero();
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_18rem]">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_18rem]">
       <section className="bg-card min-w-0 rounded-xl border" aria-label="Transactions">
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="text-muted-foreground border-b text-left text-xs">
               <tr>

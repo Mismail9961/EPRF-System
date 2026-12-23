@@ -6,10 +6,11 @@ import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { type ListParams, paginate } from "@/lib/list-params";
 import { D, toDbString } from "@/lib/money";
 import type { LineRole } from "@/lib/payroll";
-import { FREQUENCY_LABELS, type OneOffInput } from "@/lib/validations/payroll";
+import { FREQUENCY_LABELS, type OneOffInput, type PayslipJobInput } from "@/lib/validations/payroll";
 import { decimalString, nullable } from "@/lib/validations/common";
 import { recordAudit } from "@/server/audit";
 import { buildPayrollLines } from "@/server/posting/payroll";
+import { assertJobs } from "@/server/services/jobs/options";
 import { type Tx, postJournal, reverseJournal } from "@/server/services/ledger";
 import { type TenantContext, scope } from "@/server/tenant";
 
@@ -19,13 +20,17 @@ import { payrollAccounts } from "./setup";
 
 export const RUN_SORTS = ["period", "net", "created"] as const;
 
-export async function listRuns(ctx: TenantContext, p: ListParams<(typeof RUN_SORTS)[number]>) {
+export function runWhere(ctx: TenantContext, p: ListParams): Prisma.PayrollRunWhereInput {
   const statuses = ["DRAFT", "APPROVED", "POSTED", "PAID", "VOID"] as const;
-  const where: Prisma.PayrollRunWhereInput = {
+  return {
     ...scope(ctx),
     ...(statuses.includes(p.status as (typeof statuses)[number]) ? { status: p.status as (typeof statuses)[number] } : {}),
     ...(p.q ? { period: { name: { contains: p.q, mode: "insensitive" } } } : {}),
   };
+}
+
+export async function listRuns(ctx: TenantContext, p: ListParams<(typeof RUN_SORTS)[number]>) {
+  const where = runWhere(ctx, p);
   const orderBy: Prisma.PayrollRunOrderByWithRelationInput[] = p.sort === "net" ? [{ totalNet: p.dir }] : p.sort === "created" ? [{ createdAt: p.dir }] : [{ period: { startDate: p.dir } }, { createdAt: "desc" }];
   const [rows, total] = await Promise.all([
     db.payrollRun.findMany({ where, orderBy, ...paginate(p), include: { period: { select: { name: true, startDate: true, endDate: true, payDate: true } } } }),
@@ -45,6 +50,7 @@ export async function getRun(ctx: TenantContext, id: string) {
         orderBy: { employee: { code: "asc" } },
         include: {
           employee: { select: { id: true, code: true, firstName: true, lastName: true, department: { select: { name: true } } } },
+          job: { select: { id: true, code: true, name: true } },
           lines: { orderBy: { sortOrder: "asc" } },
         },
       },
@@ -102,9 +108,10 @@ export async function recalculateRun(ctx: TenantContext, runId: string, employee
       mustBe(run, "DRAFT");
       // Re-run the whole roster so that new joiners appear and leavers drop out.
       const ids = employeeId ? [employeeId] : undefined;
+      const jobs = new Map((await tx.payslip.findMany({ where: { runId }, select: { employeeId: true, jobId: true } })).map((s) => [s.employeeId, s.jobId]));
       await tx.payslip.deleteMany({ where: { runId, ...(ids ? { employeeId: { in: ids } } : {}) } });
       const slips = await calculateSlips(tx, ctx, run.period, ids);
-      await writeSlips(tx, ctx, runId, slips);
+      await writeSlips(tx, ctx, runId, slips, jobs);
       await refreshRunTotals(tx, runId);
       await recordAudit(ctx, { action: "UPDATE", entity: "PayrollRun", entityId: runId, summary: `Recalculated payroll for ${run.period.name}${employeeId ? " (one employee)" : ""}` }, tx);
       return { id: runId };
@@ -123,6 +130,21 @@ export async function removeFromRun(ctx: TenantContext, runId: string, payslipId
     await refreshRunTotals(tx, runId);
     await recordAudit(ctx, { action: "UPDATE", entity: "PayrollRun", entityId: runId, summary: `Left ${slip.employee.firstName} ${slip.employee.lastName} out of ${run.period.name}` }, tx);
     return { id: runId };
+  });
+}
+
+/** Charge one payslip's cost to a job. Survives recalculation; fixed once the run is approved. */
+export async function setPayslipJob(ctx: TenantContext, input: PayslipJobInput) {
+  return db.$transaction(async (tx) => {
+    const run = await lockRun(tx, ctx, input.id);
+    mustBe(run, "DRAFT");
+    const slip = await tx.payslip.findFirst({ where: { id: input.payslipId, runId: run.id }, include: { employee: { select: { firstName: true, lastName: true } } } });
+    if (!slip) throw new NotFoundError("Payslip");
+    const jobId = nullable(input.jobId);
+    await assertJobs(tx, ctx, [jobId]);
+    await tx.payslip.update({ where: { id: slip.id }, data: { jobId } });
+    await recordAudit(ctx, { action: "UPDATE", entity: "Payslip", entityId: slip.id, before: { jobId: slip.jobId }, after: { jobId }, summary: `Changed the job on ${slip.employee.firstName} ${slip.employee.lastName}'s payslip for ${run.period.name}` }, tx);
+    return { id: run.id };
   });
 }
 
@@ -203,7 +225,7 @@ export async function postRun(ctx: TenantContext, runId: string) {
       const lines = buildPayrollLines({
         memo: `Payroll ${run.period.name}`,
         accounts,
-        slips: slips.map((s) => ({ employeeId: s.employeeId, netPay: s.netPay.toString(), lines: s.lines.map((l) => ({ role: l.role.toLowerCase() as LineRole, kind: l.kind, amount: l.amount.toString(), ledgerAccountId: l.ledgerAccountId })) })),
+        slips: slips.map((s) => ({ employeeId: s.employeeId, jobId: s.jobId, netPay: s.netPay.toString(), lines: s.lines.map((l) => ({ role: l.role.toLowerCase() as LineRole, kind: l.kind, amount: l.amount.toString(), ledgerAccountId: l.ledgerAccountId })) })),
       });
       const posted = await postJournal(tx, ctx, { date: run.period.endDate, source: "PAYROLL", sourceType: "PayrollRun", sourceId: runId, memo: `Payroll ${run.period.name}`, lines });
 

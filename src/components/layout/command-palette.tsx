@@ -88,11 +88,10 @@ export function CommandPalette({ permissions }: { permissions: string[] }) {
           "text-muted-foreground relative h-9 w-9 justify-start px-0 font-normal",
           "md:w-40 md:px-3 xl:w-56 2xl:w-72",
         )}
-        aria-label="Search Ledgerly"
       >
         <Search className="size-4 shrink-0" aria-hidden="true" />
-        <span className="hidden md:inline-flex">Search…</span>
-        <kbd className="bg-muted text-muted-foreground pointer-events-none ml-auto hidden h-5 items-center gap-0.5 rounded border px-1.5 font-mono text-[10px] font-medium select-none md:inline-flex">
+        <span className="max-md:sr-only">Search…</span>
+        <kbd aria-hidden="true" className="bg-muted text-muted-foreground pointer-events-none ml-auto hidden h-5 items-center gap-0.5 rounded border px-1.5 font-mono text-[10px] font-medium select-none md:inline-flex">
           <span className="text-xs">⌘</span>K
         </kbd>
       </Button>

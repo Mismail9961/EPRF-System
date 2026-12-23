@@ -52,12 +52,12 @@ export default async function PayslipPage({ params }: { params: Promise<{ id: st
         <Link className="text-muted-foreground hover:text-foreground hover:underline" href={`/employees/generation/${p.run.id}`}>Payroll run</Link>
         <Link className="text-muted-foreground hover:text-foreground hover:underline" href={`/employees/${e.id}`}>Employee record</Link>
       </div>
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Stat label="Gross pay" value={f.money(p.grossPay)} />
         <Stat label="Deductions" value={f.money(p.totalDeductions)} />
         <Stat label="Net pay" value={f.money(p.netPay)} hint={amountInWords(p.netPay.toString(), ctx.baseCurrency)} />
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {[
           { title: "Earnings", rows: additions, total: p.grossPay, totalLabel: "Gross pay" },
           { title: "Deductions", rows: deductions, total: p.totalDeductions, totalLabel: "Total deductions" },

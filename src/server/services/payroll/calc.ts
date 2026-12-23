@@ -136,9 +136,9 @@ export async function calculateSlips(tx: Tx, ctx: TenantContext, period: Period,
 
 export type CalculatedSlip = Awaited<ReturnType<typeof calculateSlips>>[number];
 
-export async function writeSlips(tx: Tx, ctx: TenantContext, runId: string, slips: CalculatedSlip[]) {
+export async function writeSlips(tx: Tx, ctx: TenantContext, runId: string, slips: CalculatedSlip[], jobs: ReadonlyMap<string, string | null> = new Map()) {
   for (const { lines, ...slip } of slips) {
-    await tx.payslip.create({ data: { ...slip, organizationId: ctx.organizationId, runId, lines: { createMany: { data: lines } } } });
+    await tx.payslip.create({ data: { ...slip, organizationId: ctx.organizationId, runId, jobId: jobs.get(slip.employeeId) ?? null, lines: { createMany: { data: lines } } } });
   }
 }
 

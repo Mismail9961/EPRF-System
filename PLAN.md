@@ -545,3 +545,34 @@ Where the spec was silent, Ledgerly follows QuickBooks / Zoho Books / Xero conve
   on hand shows total valuation beside the Inventory ledger balance so any drift is
   visible. When an issue takes an item's company-wide quantity to its reorder level or
   below, everyone with inventory access gets a notification.
+- **D36 — Payroll.** Payslip lines store their role, ledger account and loan, so posting
+  and reports never guess from a name. A run goes draft → approved → posted → paid and
+  is undone by voiding, which reverses its journal. Each salary payment is one journal.
+  Loan recovery happens when the run is posted. Attendance is locked once a run covering
+  it is approved. System components (Overtime, Income Tax, Provident Fund, Loan Repayment,
+  Absence Deduction) are matched by the names they are provisioned with. Approving leave
+  writes LEAVE attendance, skipping weekly off days inferred from working days per month;
+  leave taken is counted from attendance, so `LeaveBalance.used` is not written.
+- **D37 — Jobs.** A document's job is the default for its lines and a line can name
+  another; a line cannot opt out when the document has one. The job is copied to every
+  income and cost line it posts. Stock bought for a job costs the job when it is issued,
+  not when it is bought. A completed job can still be tagged (late bills), a cancelled one
+  cannot. Profitability is income less expense on ledger lines carrying the job.
+- **D38 — Reports.** One catalogue (`src/lib/reports/catalog.ts`), one runner per report
+  returning exact strings, and one page, one export route and one PDF that format them, so
+  all four always agree. A report needs `reports:view` and the view permission of its own
+  module. Every figure is from the ledger except: item reports read posted document lines,
+  because ledger lines carry no item; stock reports read the stock ledger; payroll reports
+  read posted payslips. Income and expense are never closed by a journal, so the balance
+  sheet and trial balance show earlier years' profit as one "brought forward" row. Cash flow
+  uses the direct method: the other side of every entry that touched cash. Aging is rebuilt
+  for any date from payment and application dates. A detail report shows 1,000 lines on
+  screen and in PDF, and says when it stops; its totals cover everything.
+- **D39 — Withholding lines carry their tax rate,** as sales tax lines do. Without it the
+  Tax Center could not see tax withheld on payments.
+- **D40 — Settling locks the documents.** Payments and credit applications take
+  `FOR UPDATE` on every document they touch, in id order, before reading what is open.
+  Two at once used to be able to spend the same advance twice.
+- **D41 — Demo data goes through the services.** `npm run seed` posts six months of trading
+  in date order with the functions the app uses, only ever adds a company, and prints a
+  random password unless one is given.

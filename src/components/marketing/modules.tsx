@@ -62,7 +62,7 @@ export function Modules() {
   return (
     <section id="modules" className="scroll-mt-16 border-b">
       <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8 lg:py-28">
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-end">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-end">
           <h2 className="font-display text-3xl leading-[1.1] font-semibold tracking-[-0.025em] text-balance sm:text-[2.625rem]">
             Everything the business runs on, in one place.
           </h2>
@@ -72,7 +72,7 @@ export function Modules() {
           </p>
         </div>
 
-        <ul className="bg-border mt-14 grid gap-px overflow-hidden rounded-2xl border sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="bg-border mt-14 grid grid-cols-1 gap-px overflow-hidden rounded-2xl border sm:grid-cols-2 lg:grid-cols-3">
           {MODULES.map(({ icon: Icon, name, body }) => (
             <li key={name} className="bg-background flex gap-4 p-6 sm:p-7">
               <Icon className="text-primary mt-0.5 size-5 shrink-0" aria-hidden="true" />

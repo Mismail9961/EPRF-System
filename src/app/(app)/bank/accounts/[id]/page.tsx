@@ -64,7 +64,7 @@ export default async function BankAccountPage({ params, searchParams }: { params
           </>
         }
       />
-      <div className="grid gap-4 sm:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
         <Stat label="Current balance" value={money(account.balance)} tone={account.balance.isNegative() ? "danger" : "default"} />
         <Stat label="Opening" value={money(opening)} hint={`On ${f.date(from)}`} />
         <Stat label="Money in" value={money(inflow)} />
@@ -84,7 +84,7 @@ export default async function BankAccountPage({ params, searchParams }: { params
         </Panel>
       ) : null}
       <Panel title="Register" actions={<DateRangeForm action={`/bank/accounts/${account.id}`} from={toIsoDate(from)} to={toIsoDate(to)} />} bodyClassName="p-0">
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>

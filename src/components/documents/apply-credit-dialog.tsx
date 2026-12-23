@@ -44,7 +44,7 @@ function Allocations({ invoices, available, decimals }: { invoices: OpenInvoice[
         <span>Available: <strong className="tabular-nums">{fmt(available)}</strong></span>
         <Button type="button" variant="ghost" size="sm" onClick={autoFill}>Fill oldest first</Button>
       </div>
-      <div className="max-h-72 overflow-auto rounded-md border">
+      <div className="relative max-h-72 overflow-auto rounded-md border">
         <table className="w-full text-sm">
           <thead className="bg-muted/50 text-muted-foreground text-xs">
             <tr><th className="px-3 py-2 text-left font-medium">Invoice</th><th className="px-3 py-2 text-left font-medium">Due</th><th className="px-3 py-2 text-right font-medium">Open</th><th className="w-36 px-3 py-2 text-right font-medium">Apply</th></tr>

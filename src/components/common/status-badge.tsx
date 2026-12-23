@@ -21,6 +21,7 @@ const STATUS_TONE: Record<string, Tone> = {
   COMPLETED: "success",
   PAID: "success",
   CANCELLED: "neutral",
+  REJECTED: "danger",
   VOID: "danger",
   OVERDUE: "danger",
   OPEN: "info",

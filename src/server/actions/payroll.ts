@@ -7,6 +7,10 @@ import {
   attendanceSchema,
   employeeSchema,
   generatePeriodsSchema,
+  leaveEntitlementSchema,
+  leaveRequestSchema,
+  leaveTypeSchema,
+  payslipJobSchema,
   loanSchema,
   oneOffSchema,
   orgUnitSchema,
@@ -21,6 +25,7 @@ import {
 import { defineAction, idInput } from "@/server/action";
 import * as attendance from "@/server/services/payroll/attendance";
 import * as employees from "@/server/services/payroll/employees";
+import * as leave from "@/server/services/payroll/leave";
 import * as payments from "@/server/services/payroll/payments";
 import * as periods from "@/server/services/payroll/periods";
 import * as runs from "@/server/services/payroll/runs";
@@ -69,3 +74,12 @@ export const cancelLoan = defineAction(reasonSchema, ["payroll", "delete"], asyn
 
 // Attendance
 export const saveAttendance = defineAction(attendanceSchema, ["payroll", "create"], async (ctx, input) => attendance.saveAttendance(ctx, input));
+export const setPayslipJob = defineAction(payslipJobSchema, ["payroll", "create"], async (ctx, input) => runs.setPayslipJob(ctx, input));
+
+// Leave
+export const createLeaveRequest = defineAction(leaveRequestSchema, ["payroll", "create"], async (ctx, input) => leave.createLeaveRequest(ctx, input));
+export const approveLeave = defineAction(idInput, ["payroll", "approve"], async (ctx, { id }) => leave.approveLeave(ctx, id));
+export const rejectLeave = defineAction(reasonSchema, ["payroll", "approve"], async (ctx, { id, reason }) => leave.rejectLeave(ctx, id, reason));
+export const cancelLeave = defineAction(idInput, ["payroll", "approve"], async (ctx, { id }) => leave.cancelLeave(ctx, id));
+export const saveLeaveType = defineAction(leaveTypeSchema, ["payroll", "edit"], async (ctx, input) => leave.saveLeaveType(ctx, input));
+export const saveLeaveEntitlement = defineAction(leaveEntitlementSchema, ["payroll", "edit"], async (ctx, input) => leave.saveEntitlement(ctx, input));

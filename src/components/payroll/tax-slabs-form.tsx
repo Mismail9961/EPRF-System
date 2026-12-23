@@ -28,7 +28,7 @@ function Slabs({ currency, decimals }: { currency: string; decimals: number }) {
   const examples = ["600000", "1200000", "2400000", "6000000"];
   return (
     <div className="min-w-0 space-y-3 sm:col-span-2">
-      <div className="overflow-x-auto rounded-lg border">
+      <div className="relative overflow-x-auto rounded-lg border">
         <table className="w-full min-w-[38rem] text-sm">
           <thead className="bg-muted/50 text-muted-foreground text-left text-xs">
             <tr>
@@ -65,7 +65,7 @@ function Slabs({ currency, decimals }: { currency: string; decimals: number }) {
         <Plus className="size-4" aria-hidden="true" />
         Add slab
       </Button>
-      <div className="text-muted-foreground grid gap-1 text-xs sm:grid-cols-2">
+      <div className="text-muted-foreground grid grid-cols-1 gap-1 text-xs sm:grid-cols-2">
         {examples.map((x) => (
           <p key={x}>
             On {formatMoney(x, { currency, decimalPlaces: 0 })} a year: <span className="text-foreground tabular">{formatMoney(annualIncomeTax(x, parsed), { currency, decimalPlaces: decimals })}</span>

@@ -38,7 +38,7 @@ export default async function BankAccountsPage({ searchParams }: { searchParams:
         description="Balances are read from the ledger, so they include every payment, expense, transfer and journal."
         actions={canCreate ? <BankAccountDialog trigger={newButton} baseCurrency={ctx.baseCurrency} today={today} /> : null}
       />
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Stat label="In the bank" value={f.money(bank)} hint={`${ctx.baseCurrency} accounts`} />
         <Stat label="Cash in hand" value={f.money(cash)} />
         <Stat label="Total" value={f.money(bank.plus(cash))} tone={bank.plus(cash).isNegative() ? "danger" : "default"} />
@@ -46,7 +46,7 @@ export default async function BankAccountsPage({ searchParams }: { searchParams:
       {rows.length === 0 ? (
         <EmptyState icon={Landmark} title="No accounts" description="Add the bank accounts and cash boxes money moves through." />
       ) : (
-        <div className="bg-card overflow-x-auto rounded-xl border">
+        <div className="relative bg-card overflow-x-auto rounded-xl border">
           <Table>
             <TableHeader>
               <TableRow>

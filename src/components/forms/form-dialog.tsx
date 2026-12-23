@@ -81,7 +81,7 @@ export function FormDialog<S extends z.ZodType<FieldValues, FieldValues>, R>({
                 {formError}
               </div>
             ) : null}
-            <div className="grid gap-4 sm:grid-cols-2">{children}</div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">{children}</div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setOpen(false)}>
                 Cancel

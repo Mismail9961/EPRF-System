@@ -37,7 +37,7 @@ export function PaySalaries({ slips, banks, today, currency, decimals }: { slips
   return (
     <FormShell form={form} onSubmit={onSubmit} formError={formError} submitLabel={`Pay ${chosen.size} ${chosen.size === 1 ? "salary" : "salaries"} · ${fmt(total.toString())}`}>
       <FormSection title="Waiting to be paid" description="Posted payslips. Each payment is its own bank entry, so it matches the bank statement line by line.">
-        <div className="min-w-0 overflow-x-auto rounded-lg border sm:col-span-2">
+        <div className="relative min-w-0 overflow-x-auto rounded-lg border sm:col-span-2">
           <table className="w-full min-w-[36rem] text-sm">
             <thead className="bg-muted/50 text-muted-foreground text-left text-xs">
               <tr>

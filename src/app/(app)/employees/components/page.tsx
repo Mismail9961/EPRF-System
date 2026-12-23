@@ -38,7 +38,7 @@ export default async function ComponentsPage() {
       {groups.map((g) => (
         <section key={g.title} className="space-y-2">
           <h2 className="text-sm font-semibold">{g.title}</h2>
-          <div className="overflow-x-auto rounded-lg border">
+          <div className="relative overflow-x-auto rounded-lg border">
             <Table>
               <TableHeader>
                 <TableRow>

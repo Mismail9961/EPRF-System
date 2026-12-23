@@ -106,7 +106,7 @@ async function Overview({
   const overLimit = party.creditLimit && party.balance.greaterThan(party.creditLimit.toString());
   return (
     <>
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Stat label={`${copy.balance} balance`} value={f.money(party.balance)} hint="From the ledger, including the opening balance." tone={overLimit ? "danger" : "default"} />
         <Stat label="Overdue" value={f.money(summary.overdue)} tone={summary.overdue.isZero() ? "default" : "danger"} hint={`${summary.openCount} open ${kind === "CUSTOMER" ? "invoice" : "bill"}${summary.openCount === 1 ? "" : "s"}`} />
         <Stat label="Credit limit" value={party.creditLimit ? f.money(party.creditLimit) : "None"} hint={overLimit ? "Balance is over the limit." : undefined} tone={overLimit ? "danger" : "default"} />
@@ -142,7 +142,7 @@ async function Transactions({ ctx, kind, id, f }: { ctx: TenantContext; kind: Pa
         {docs.length === 0 ? (
           <p className="text-muted-foreground px-5 py-8 text-center text-sm">No documents yet.</p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -170,7 +170,7 @@ async function Transactions({ ctx, kind, id, f }: { ctx: TenantContext; kind: Pa
         {payments.length === 0 ? (
           <p className="text-muted-foreground px-5 py-8 text-center text-sm">No payments yet.</p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow><TableHead>Date</TableHead><TableHead>Number</TableHead><TableHead>Status</TableHead><TableHead className="text-right">Amount</TableHead><TableHead className="text-right">Unapplied</TableHead></TableRow>
@@ -219,13 +219,13 @@ async function Statement({
       }
       bodyClassName="p-0"
     >
-      <div className="grid gap-4 border-b p-5 sm:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 border-b p-5 sm:grid-cols-4">
         <Stat label="Brought forward" value={f.money(st.opening)} />
         <Stat label={incLabel} value={f.money(st.charges)} />
         <Stat label={decLabel} value={f.money(st.settlements)} />
         <Stat label="Balance due" value={f.money(st.closing)} />
       </div>
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <Table>
           <TableHeader>
             <TableRow>

@@ -49,7 +49,7 @@ export default async function StockOnHandPage({ searchParams }: { searchParams: 
           ) : null
         }
       />
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Stat label={here ? `Stock value at ${here}` : "Stock value"} value={f.money(totals.value)} hint="Quantity × average cost" />
         <Stat
           label="Inventory in the ledger"

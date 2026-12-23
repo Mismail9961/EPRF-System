@@ -43,13 +43,13 @@ export function NotificationsMenu({
           className="relative"
           aria-label={
             unreadCount > 0
-              ? `Notifications, ${unreadCount} unread`
+              ? `Notifications, ${unreadCount > 9 ? "9+" : unreadCount} unread`
               : "Notifications"
           }
         >
           <Bell className="size-[1.1rem]" aria-hidden="true" />
           {unreadCount > 0 ? (
-            <span className="bg-destructive text-destructive-foreground absolute top-1 right-1 flex min-w-4 items-center justify-center rounded-full px-1 text-[0.625rem] leading-4 font-semibold">
+            <span aria-hidden="true" className="bg-destructive text-destructive-foreground absolute top-1 right-1 flex min-w-4 items-center justify-center rounded-full px-1 text-[0.625rem] leading-4 font-semibold">
               {unreadCount > 9 ? "9+" : unreadCount}
             </span>
           ) : null}

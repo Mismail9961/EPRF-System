@@ -68,6 +68,7 @@ export default async function GenerationPage({ searchParams }: { searchParams: P
             net: <span className="font-medium tabular">{f.amount(r.totalNet)}</span>,
           },
         }))}
+        exportEntity="payroll-register"
         empty="No payroll has been run yet."
       />
     </PageShell>

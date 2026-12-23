@@ -37,7 +37,7 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
       {rows.length === 0 ? (
         <EmptyState icon={Scale} title="No reconciliations yet" description="Start with your latest bank statement: its date and closing balance." action={start} />
       ) : (
-        <div className="bg-card overflow-x-auto rounded-xl border">
+        <div className="relative bg-card overflow-x-auto rounded-xl border">
           <Table>
             <TableHeader>
               <TableRow>

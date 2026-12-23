@@ -163,4 +163,32 @@ export const attendanceSchema = z.object({
 });
 export type AttendanceInput = z.infer<typeof attendanceSchema>;
 
+export const LEAVE_STATUSES = ["PENDING", "APPROVED", "REJECTED", "CANCELLED"] as const;
+
+export const leaveRequestSchema = z
+  .object({ employeeId: requiredId("Employee"), leaveTypeId: requiredId("Leave type"), startDate: isoDate("First day"), endDate: isoDate("Last day"), reason: optionalText("Reason", 500) })
+  .refine((v) => v.endDate >= v.startDate, { message: "Ends before it starts.", path: ["endDate"] })
+  .refine((v) => Date.parse(v.endDate) - Date.parse(v.startDate) <= 366 * 86_400_000, { message: "A request can cover at most a year.", path: ["endDate"] });
+export type LeaveRequestInput = z.infer<typeof leaveRequestSchema>;
+
+export const leaveTypeSchema = z.object({
+  id: z.string().trim(),
+  name: requiredText("Name", 80),
+  daysPerYear: money("Days per year").refine((v) => Number(v.replace(/,/g, "")) <= 366, "At most 366."),
+  isPaid: z.boolean(),
+  isActive: z.boolean(),
+});
+export type LeaveTypeInput = z.infer<typeof leaveTypeSchema>;
+
+export const leaveEntitlementSchema = z.object({
+  employeeId: z.string().min(1),
+  leaveTypeId: z.string().min(1),
+  year: z.coerce.number().int().min(2000).max(2100),
+  entitled: money("Days").refine((v) => Number(v.replace(/,/g, "")) <= 366, "At most 366."),
+});
+export type LeaveEntitlementInput = z.infer<typeof leaveEntitlementSchema>;
+
+export const payslipJobSchema = z.object({ id: z.string().min(1), payslipId: z.string().min(1), jobId: optionalId() });
+export type PayslipJobInput = z.infer<typeof payslipJobSchema>;
+
 export const reasonSchema = z.object({ id: z.string().min(1), reason: z.string().trim().min(3, "Say why, in a few words.").max(500) });

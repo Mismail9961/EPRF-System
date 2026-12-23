@@ -58,12 +58,12 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
         }
       />
       <div><StatusBadge status={e.status} label={e.status === "TERMINATED" ? "Left" : undefined} /></div>
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Stat label={`Basic salary (${FREQUENCY_LABELS[e.payFrequency].toLowerCase()})`} value={f.money(e.basicSalary)} />
         <Stat label="Last net pay" value={last ? f.money(last.netPay) : "—"} hint={last ? last.run.period.name : "No payroll yet"} />
         <Stat label="Loan outstanding" value={f.money(loanBalance)} hint={loanBalance.greaterThan(0) ? "Recovered through payroll" : undefined} />
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Panel title="Details">
           <DetailList
             items={[

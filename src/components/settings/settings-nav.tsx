@@ -13,7 +13,7 @@ export interface SettingsLink {
 export function SettingsNav({ links }: { links: SettingsLink[] }) {
   const pathname = usePathname();
   return (
-    <nav aria-label="Settings sections" className="-mx-4 overflow-x-auto px-4 lg:mx-0 lg:px-0">
+    <nav aria-label="Settings sections" className="relative -mx-4 overflow-x-auto px-4 lg:mx-0 lg:px-0">
       <ul className="flex gap-1 lg:flex-col">
         {links.map((l) => {
           const active = pathname === l.href || pathname.startsWith(`${l.href}/`);

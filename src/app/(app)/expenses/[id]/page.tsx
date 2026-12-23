@@ -6,6 +6,7 @@ import { Ban, Paperclip } from "lucide-react";
 import { ConfirmAction } from "@/components/common/confirm-action";
 import { DetailList, Panel, Stat } from "@/components/common/display";
 import { StatusBadge } from "@/components/common/status-badge";
+import { JobLink } from "@/components/jobs/job-link";
 import { PageHeader, PageShell } from "@/components/layout/page-header";
 import { isAppError } from "@/lib/errors";
 import { formatters } from "@/lib/format";
@@ -52,7 +53,7 @@ export default async function ExpensePage({ params }: { params: Promise<{ id: st
       <div className="flex items-center gap-2">
         <StatusBadge status={e.status} label={e.status === "VOID" ? "Void" : "Posted"} />
       </div>
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Stat label="Amount" value={f.money(e.amount)} />
         <Stat label="Tax" value={f.money(e.taxAmount)} hint={e.taxRate?.name} />
         <Stat label="Total paid" value={f.money(e.total)} />
@@ -65,6 +66,7 @@ export default async function ExpensePage({ params }: { params: Promise<{ id: st
             { label: "Paid from", value: e.bankAccount.name },
             { label: "Expense account", value: canSeeLedger ? <Link className="hover:underline" href={`/accounts/${e.expenseAccount.id}`}>{e.expenseAccount.code} {e.expenseAccount.name}</Link> : `${e.expenseAccount.code} ${e.expenseAccount.name}` },
             { label: "Supplier", value: e.party ? <Link className="hover:underline" href={`/suppliers/${e.party.id}`}>{e.party.name}</Link> : "—" },
+            ...(e.job ? [{ label: "Job", value: <JobLink job={e.job} ctx={ctx} /> }] : []),
             { label: "Reference", value: e.reference ?? "—" },
             { label: "Recurring", value: e.recurring ? <Link className="hover:underline" href="/expenses/recurring">{e.recurring.name}</Link> : "—" },
             {

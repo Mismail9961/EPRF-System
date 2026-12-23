@@ -32,7 +32,7 @@ export function Reports() {
 
           <dl className="mt-10 divide-y border-y">
             {REPORT_GROUPS.map((g) => (
-              <div key={g.name} className="grid gap-1 py-4 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-6">
+              <div key={g.name} className="grid grid-cols-1 gap-1 py-4 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-6">
                 <dt className="text-sm font-semibold">{g.name}</dt>
                 <dd className="text-muted-foreground text-sm leading-relaxed">{g.items}</dd>
               </div>

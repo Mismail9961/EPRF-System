@@ -24,6 +24,6 @@ export default defineConfig({
   },
 
   migrations: {
-    seed: "tsx prisma/seed.ts",
+    seed: "tsx --tsconfig prisma/tsconfig.json prisma/seed.ts",
   },
 });

@@ -161,6 +161,8 @@ export function DataTable({
   const colByKey = new Map(columns.map((c) => [c.key, c]));
   const titleKey = columns.find((c) => c.mobile === "title")?.key ?? columns[0]?.key;
   const subtitleKey = columns.find((c) => c.mobile === "subtitle")?.key;
+  // The cell that links to the record, so rows open from the keyboard too. If the title column is hidden, the first data column takes over.
+  const linkKey = (cells: { column: { id: string } }[]) => (cells.find((c) => c.column.id === titleKey) ?? cells.find((c) => colByKey.has(c.column.id)))?.column.id;
 
   return (
     <div className="space-y-3">
@@ -264,7 +266,13 @@ export function DataTable({
                             col?.className,
                           )}
                         >
-                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                          {row.original.href && cell.column.id === linkKey(row.getVisibleCells()) ? (
+                            <Link href={row.original.href} className="focus-visible:ring-ring/60 rounded-sm hover:underline focus-visible:ring-2 focus-visible:outline-none">
+                              {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                            </Link>
+                          ) : (
+                            flexRender(cell.column.columnDef.cell, cell.getContext())
+                          )}
                         </TableCell>
                       );
                     })}

@@ -56,7 +56,7 @@ export default async function PayrollSettingsPage({ searchParams }: { searchPara
           initial={{ fiscalYearId: year.id, slabs: slabs.map((s) => ({ from: s.fromAmount.toString(), to: s.toAmount?.toString() ?? "", rate: s.rate.toString(), fixed: s.fixedAmount.toString() })) }}
         />
       ) : null}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Panel title="Departments">
           <OrgUnits kind="department" canEdit={canEditUnits} units={units.departments.map((d) => ({ id: d.id, name: d.name, count: d._count.employees }))} />
         </Panel>

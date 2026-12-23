@@ -145,7 +145,7 @@ export function Workflow() {
           </div>
         </div>
 
-        <div className="mt-12 grid gap-8 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-12">
+        <div className="mt-12 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-12">
           <ol className="relative space-y-1">
             <span aria-hidden="true" className="bg-border absolute top-5 bottom-5 left-[1.1875rem] w-px" />
             {steps.map((s, i) => {

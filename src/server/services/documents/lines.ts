@@ -6,6 +6,7 @@ import { NotFoundError, ValidationError } from "@/lib/errors";
 import { D, calculateDocumentTotals, calculateLine, toDbString } from "@/lib/money";
 import { decimalString } from "@/lib/validations/common";
 import type { DocumentLineInput } from "@/lib/validations/documents";
+import { assertJobs } from "@/server/services/jobs/options";
 import type { TenantContext } from "@/server/tenant";
 
 type Tx = Prisma.TransactionClient;
@@ -26,13 +27,15 @@ export interface PricedLine {
   taxRateId: string | null;
   taxAmount: string;
   lineTotal: string;
+  jobId: string | null;
 }
 
 /**
  * Resolve and price the lines exactly as the form does (one implementation in
  * money.ts), so the stored totals always match what the user saw.
  */
-export async function priceLines(tx: Tx, ctx: TenantContext, cfg: DocTypeConfig, input: DocumentLineInput[]) {
+export async function priceLines(tx: Tx, ctx: TenantContext, cfg: DocTypeConfig, input: DocumentLineInput[], documentJobId: string | null = null) {
+  await assertJobs(tx, ctx, [documentJobId, ...input.map((l) => l.jobId)]);
   const itemIds = [...new Set(input.map((l) => l.itemId).filter(Boolean))];
   const taxIds = [...new Set(input.map((l) => l.taxRateId).filter(Boolean))];
   const accountIds = [...new Set(input.filter((l) => !l.itemId).map((l) => l.accountId).filter(Boolean))];
@@ -74,6 +77,7 @@ export async function priceLines(tx: Tx, ctx: TenantContext, cfg: DocTypeConfig,
       taxRateId: tax?.id ?? null,
       taxAmount: toDbString(amounts.taxAmount),
       lineTotal: toDbString(amounts.lineTotal),
+      jobId: l.jobId || documentJobId,
     };
   });
 

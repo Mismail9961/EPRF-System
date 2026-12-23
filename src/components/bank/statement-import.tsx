@@ -96,7 +96,7 @@ export function StatementImport({ bankAccountId, accountName, currency, decimals
           </div>
           {rows.length ? (
             <>
-              <div className="grid gap-3 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <ColumnSelect label="Date" value={mapping.date} columns={columns} onChange={(v) => setMapping({ ...mapping, date: v ?? 0 })} />
                 <ColumnSelect label="Description" value={mapping.description} columns={columns} onChange={(v) => setMapping({ ...mapping, description: v ?? 0 })} />
                 <ColumnSelect label="Reference" value={mapping.reference} columns={columns} optional onChange={(v) => setMapping({ ...mapping, reference: v })} />
@@ -134,7 +134,7 @@ export function StatementImport({ bankAccountId, accountName, currency, decimals
                   {result.errors.length > 5 ? <p>…and {result.errors.length - 5} more rows that will be skipped.</p> : null}
                 </div>
               ) : null}
-              <div className="max-h-64 overflow-auto rounded-lg border">
+              <div className="relative max-h-64 overflow-auto rounded-lg border">
                 <table className="w-full text-sm">
                   <thead className="bg-muted/50 text-muted-foreground sticky top-0 text-left text-xs">
                     <tr><th className="px-3 py-2 font-medium">Date</th><th className="px-3 py-2 font-medium">Description</th><th className="px-3 py-2 text-right font-medium">Amount</th></tr>

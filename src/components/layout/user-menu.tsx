@@ -66,7 +66,7 @@ export function UserMenu({
           variant="ghost"
           size="icon"
           className="rounded-full"
-          aria-label="Account menu"
+          aria-label={`${initials(name)}, account menu`}
         >
           <Avatar className="size-8">
             {image ? <AvatarImage src={image} alt="" /> : null}

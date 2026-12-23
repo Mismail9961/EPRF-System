@@ -43,7 +43,7 @@ export default async function ChequesPage({ searchParams }: { searchParams: Prom
   return (
     <PageShell>
       <PageHeader title="Cheque register" description="Cheques written on payments are recorded here. Mark them deposited and cleared as the bank processes them; a bounced cheque voids its payment." />
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Stat label="Received, not yet cleared" value={f.money(pending.RECEIVED?.amount ?? 0)} hint={`${pending.RECEIVED?.count ?? 0} cheques`} />
         <Stat label="Issued, not yet cleared" value={f.money(pending.ISSUED?.amount ?? 0)} hint={`${pending.ISSUED?.count ?? 0} cheques`} />
       </div>

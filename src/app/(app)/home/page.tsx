@@ -57,7 +57,7 @@ export default async function HomePage() {
       />
 
       {actions.length > 0 ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {actions.map((action) => (
             <Button
               key={action.href}
@@ -80,7 +80,7 @@ export default async function HomePage() {
         </div>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         <Card>
           <CardHeader>
             <div className="flex items-start justify-between gap-4">
@@ -96,7 +96,7 @@ export default async function HomePage() {
                 {progress}%
               </Badge>
             </div>
-            <Progress value={progress} className="mt-3 h-1.5" />
+            <Progress aria-label="Setup progress" value={progress} className="mt-3 h-1.5" />
           </CardHeader>
           <CardContent className="space-y-1">
             {steps.map((step) => (

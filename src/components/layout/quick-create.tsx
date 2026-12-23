@@ -36,7 +36,7 @@ export function QuickCreate({ permissions }: { permissions: string[] }) {
       <DropdownMenuTrigger asChild>
         <Button size="sm" className="h-9 gap-1.5">
           <Plus className="size-4" aria-hidden="true" />
-          <span className="hidden sm:inline">New</span>
+          <span className="max-sm:sr-only">New</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">

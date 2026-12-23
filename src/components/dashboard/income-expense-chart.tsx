@@ -109,13 +109,13 @@ export function IncomeExpenseChart({ rows }: { rows: IncomeExpenseRow[] }) {
                 }}
               />
               {SERIES.map((s) => (
-                <Bar key={s.key} dataKey={s.key} name={s.name} fill={s.color} radius={[4, 4, 0, 0]} maxBarSize={24} />
+                <Bar key={s.key} isAnimationActive={false} dataKey={s.key} name={s.name} fill={s.color} radius={[4, 4, 0, 0]} maxBarSize={24} />
               ))}
             </BarChart>
           </ResponsiveContainer>
         </div>
       ) : (
-        <div className="max-h-72 overflow-auto rounded-lg border">
+        <div className="relative max-h-72 overflow-auto rounded-lg border">
           <table className="w-full text-sm">
             <thead className="bg-muted/50 text-muted-foreground sticky top-0 text-left">
               <tr>

@@ -53,7 +53,7 @@ function Lines({ accounts, parties }: { accounts: Option[]; parties: Option[] })
   return (
     <div className="space-y-3 sm:col-span-2">
       {fields.map((field, i) => (
-        <div key={field.id} className="grid gap-3 rounded-lg border p-3 md:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_minmax(0,1.4fr)_8rem_8rem_auto] md:items-start md:border-0 md:p-0">
+        <div key={field.id} className="grid grid-cols-1 gap-3 rounded-lg border p-3 md:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_minmax(0,1.4fr)_8rem_8rem_auto] md:items-start md:border-0 md:p-0">
           <ComboboxField name={`lines.${i}.accountId`} label="Account" options={accounts} placeholder="Choose account" />
           <TextField name={`lines.${i}.description`} label="Description" />
           <ComboboxField name={`lines.${i}.partyId`} label="Customer / supplier" options={parties} allowEmpty placeholder="Optional" />

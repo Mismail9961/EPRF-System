@@ -3,7 +3,7 @@
 import { useFieldArray, useFormContext, useWatch } from "react-hook-form";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 
-import { Combobox } from "@/components/forms/fields";
+import { Combobox, type Option } from "@/components/forms/fields";
 import { Button } from "@/components/ui/button";
 import { D, amountInWords, calculateDocumentTotals, calculateLine, formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -15,6 +15,8 @@ export interface LineOptions {
   units: { id: string; symbol: string }[];
   /** Accounts a line without an item can post to. Empty: no picker. */
   accounts: { id: string; label: string }[];
+  /** Empty: the company has no jobs, so no picker. */
+  jobs: Option[];
 }
 
 
@@ -63,7 +65,7 @@ export function LineEditor({ options, priced, tax, itemsOnly, currency, decimals
 
   return (
     <div className="space-y-4">
-      <div className="overflow-x-auto rounded-lg border">
+      <div className="relative overflow-x-auto rounded-lg border">
         <table className="w-full min-w-[56rem] text-sm">
           <thead className="bg-muted/50 text-muted-foreground text-left text-xs">
             <tr>
@@ -109,6 +111,12 @@ export function LineEditor({ options, priced, tax, itemsOnly, currency, decimals
                         </select>
                         <LineError index={i} field="accountId" />
                       </>
+                    ) : null}
+                    {options.jobs.length > 0 ? (
+                      <select {...register(`lines.${i}.jobId`)} aria-label={`Line ${i + 1} job`} className={cn(cell, "text-muted-foreground mt-1.5")}>
+                        <option value="">Job: same as document</option>
+                        {options.jobs.map((j) => <option key={j.value} value={j.value}>Job: {j.label}</option>)}
+                      </select>
                     ) : null}
                   </td>
                   <td className="px-2 py-2">
@@ -168,15 +176,17 @@ export function LineEditor({ options, priced, tax, itemsOnly, currency, decimals
           Add line
         </Button>
         {priced ? (
-          <dl className="w-full space-y-1.5 text-sm sm:w-80" aria-live="polite">
+          <div className="w-full space-y-1.5 text-sm sm:w-80" aria-live="polite">
+          <dl className="space-y-1.5">
             <div className="flex justify-between"><dt className="text-muted-foreground">Subtotal</dt><dd className="tabular-nums">{fmt(totals.subtotal)}</dd></div>
             {!totals.discountTotal.isZero() ? <div className="flex justify-between"><dt className="text-muted-foreground">Discount</dt><dd className="tabular-nums">-{fmt(totals.discountTotal)}</dd></div> : null}
             {totals.taxBreakdown.map((t) => (
               <div key={t.taxRateId ?? t.name} className="flex justify-between"><dt className="text-muted-foreground">{t.name}</dt><dd className="tabular-nums">{fmt(t.amount)}</dd></div>
             ))}
             <div className="flex justify-between border-t pt-2 text-base font-semibold"><dt>Total ({currency})</dt><dd className="tabular-nums">{fmt(totals.total)}</dd></div>
-            <dd className="text-muted-foreground text-xs">{amountInWords(totals.total.toString(), currency)}</dd>
           </dl>
+            <p className="text-muted-foreground text-xs">{amountInWords(totals.total.toString(), currency)}</p>
+          </div>
         ) : null}
       </div>
     </div>

@@ -70,7 +70,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
         {isStock ? <Stat label="Stock value" value={f.money(item.stockValue)} hint={`Average cost ${f.money(item.avgCost)}`} /> : null}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <Panel title="Details">
           <DetailList
             items={[
@@ -115,7 +115,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
             </Table>
           </Panel>
           <Panel title="Recent stock movements" bodyClassName="p-0" actions={<Link className="text-muted-foreground hover:text-foreground text-sm underline" href={`/inventory/ledger?item=${item.id}`}>Full stock ledger</Link>}>
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>

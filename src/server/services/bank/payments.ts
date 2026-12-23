@@ -115,7 +115,7 @@ async function resolveAllocations(tx: Tx, ctx: TenantContext, direction: Payment
   const ids = live.map((a) => a.documentId);
   if (new Set(ids).size !== ids.length) throw new ValidationError("A document appears twice in the allocation.");
   // Lock the documents so two payments cannot settle the same open amount at once.
-  if (ids.length) await tx.$queryRaw`SELECT id FROM "document" WHERE "organizationId" = ${ctx.organizationId} AND id IN (${Prisma.join(ids)}) FOR UPDATE`;
+  if (ids.length) await tx.$queryRaw`SELECT id FROM "document" WHERE "organizationId" = ${ctx.organizationId} AND id IN (${Prisma.join(ids)}) ORDER BY id FOR UPDATE`;
   for (const w of live) {
     const doc = await tx.document.findFirst({ where: { id: w.documentId, ...scope(ctx) } });
     if (!doc || doc.partyId !== partyId) throw new NotFoundError("Document for this customer or supplier");
@@ -201,6 +201,7 @@ export async function createPayment(ctx: TenantContext, input: PaymentInput) {
         number,
         amount,
         withholding,
+        withholdingTaxRateId: whtRate?.id,
         rate,
         allocations: allocations.map((a) => ({ controlAccountId: SALES_TYPES.has(a.doc.type) ? acc.ACCOUNTS_RECEIVABLE : acc.ACCOUNTS_PAYABLE, amount: a.amount, rate: a.doc.exchangeRate.toString() })),
         accounts: { bank: bank.ledgerAccountId, withholding: receive ? acc.WHT_RECEIVABLE : acc.WHT_PAYABLE, unappliedControl, exchange: acc.EXCHANGE_GAIN_LOSS },

@@ -98,7 +98,7 @@ function Allocations({ options, receive }: { options: PaymentFormOptions; receiv
         <Button type="button" variant="outline" size="sm" onClick={auto} disabled={!gross.greaterThan(0)}><Wand2 className="size-4" aria-hidden="true" />Allocate oldest first</Button>
         <Button type="button" variant="outline" size="sm" onClick={payAll}>Settle everything open</Button>
       </div>
-      <div className="overflow-x-auto rounded-lg border">
+      <div className="relative overflow-x-auto rounded-lg border">
         <table className="w-full text-sm">
           <thead className="bg-muted/50 text-muted-foreground text-left text-xs">
             <tr>

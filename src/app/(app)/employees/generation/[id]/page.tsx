@@ -7,7 +7,8 @@ import { ConfirmAction } from "@/components/common/confirm-action";
 import { Panel, Stat } from "@/components/common/display";
 import { StatusBadge } from "@/components/common/status-badge";
 import { PageHeader, PageShell } from "@/components/layout/page-header";
-import { OneOffDialog } from "@/components/payroll/run-forms";
+import { JobLink } from "@/components/jobs/job-link";
+import { OneOffDialog, PayslipJobSelect } from "@/components/payroll/run-forms";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { isAppError } from "@/lib/errors";
@@ -15,6 +16,7 @@ import { formatters } from "@/lib/format";
 import { D } from "@/lib/money";
 import { can } from "@/lib/permissions";
 import { approveRun, discardRun, postRun, recalculateRun, removeFromRun, removeOneOff, reopenRun, voidRun } from "@/server/actions/payroll";
+import { jobOptions } from "@/server/services/jobs/options";
 import { fullName } from "@/server/services/payroll/employees";
 import { getRun } from "@/server/services/payroll/runs";
 import { assignableComponents } from "@/server/services/payroll/setup";
@@ -35,6 +37,7 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
   const canApprove = can(ctx.permissions, "payroll", "approve");
   const canDelete = can(ctx.permissions, "payroll", "delete");
   const components = draft && canRun ? (await assignableComponents(ctx)).sort((a, b) => Number(a.isRecurring) - Number(b.isRecurring)).map((c) => ({ value: c.value, label: `${c.label} (${c.kind === "ADDITION" ? "addition" : "deduction"})` })) : [];
+  const jobs = draft && canRun ? await jobOptions(ctx) : [];
   const employees = run.payslips.map((p) => ({ value: p.employeeId, label: fullName(p.employee), hint: p.employee.code }));
 
   // Payroll register summary: every line across the run, by name.
@@ -83,14 +86,14 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
         ) : null}
         {run.status === "VOID" && run.note ? <span className="text-muted-foreground">Voided: {run.note}</span> : null}
       </div>
-      <div className="grid gap-4 sm:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
         <Stat label="Employees" value={run.employeeCount} />
         <Stat label="Gross pay" value={f.money(run.totalGross)} />
         <Stat label="Deductions" value={f.money(run.totalDeductions)} />
         <Stat label="Net pay" value={f.money(run.totalNet)} hint={run.status === "POSTED" || run.status === "PAID" ? `${run.payslips.length - unpaid} of ${run.payslips.length} paid` : undefined} />
       </div>
       <Panel title="Payslips" bodyClassName="p-0">
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
@@ -113,6 +116,11 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
                     <TableCell>
                       <Link className="font-medium hover:underline" href={`/employees/salary-payments/${p.id}`}>{fullName(p.employee)}</Link>
                       <p className="text-muted-foreground text-xs">{[p.employee.code, p.employee.department?.name].filter(Boolean).join(" · ")}</p>
+                      {draft && canRun && jobs.length > 0 ? (
+                        <PayslipJobSelect runId={run.id} payslipId={p.id} employee={fullName(p.employee)} jobId={p.jobId ?? ""} jobs={jobs} />
+                      ) : p.job ? (
+                        <p className="text-xs">Job <JobLink job={p.job} ctx={ctx} /></p>
+                      ) : null}
                     </TableCell>
                     <TableCell className="text-right tabular">{f.amount(p.basic)}</TableCell>
                     <TableCell className="text-right tabular">{f.amount(p.totalAdditions)}</TableCell>
@@ -144,7 +152,7 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
           </Table>
         </div>
       </Panel>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Panel title="Register summary" bodyClassName="p-0">
           <Table>
             <TableBody>

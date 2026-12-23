@@ -26,7 +26,7 @@ export default async function RecurringExpensesPage() {
   const canEdit = can(ctx.permissions, "expense", "edit");
   const canDelete = can(ctx.permissions, "expense", "delete");
   const due = rows.filter((r) => r.isActive && r.nextRunDate <= today && (!r.endDate || r.nextRunDate <= r.endDate));
-  const dialogOptions = { banks: options.banks, accounts: options.accounts, taxRates: options.taxRates };
+  const dialogOptions = { banks: options.banks, accounts: options.accounts, taxRates: options.taxRates, jobs: options.jobs };
 
   return (
     <PageShell>
@@ -46,7 +46,7 @@ export default async function RecurringExpensesPage() {
       {rows.length === 0 ? (
         <EmptyState title="No recurring expenses" description="Set up rent, salaries of contractors, subscriptions or utilities once, then post them as they fall due." />
       ) : (
-        <div className="overflow-x-auto rounded-xl border">
+        <div className="relative overflow-x-auto rounded-xl border">
           <Table>
             <TableHeader>
               <TableRow>
@@ -90,6 +90,7 @@ export default async function RecurringExpensesPage() {
                               expenseAccountId: r.expenseAccountId,
                               amount: D(r.amount).toString(),
                               taxRateId: r.taxRateId ?? "",
+                              jobId: r.jobId ?? "",
                               description: r.description ?? "",
                             }}
                           />

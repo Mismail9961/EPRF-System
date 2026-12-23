@@ -53,13 +53,13 @@ export default async function TaxCenterPage({ searchParams }: { searchParams: Pr
     body = (
       <>
         <DateRangeForm action="/tax-center" from={from} to={to} />
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Stat label="Output tax" value={f.money(s.output)} hint="Charged on sales" />
           <Stat label="Input tax" value={f.money(s.input)} hint="Paid on purchases" />
           <Stat label={s.net.isNegative() ? "Refundable" : "Net payable"} value={f.money(s.net.abs())} tone={s.net.isNegative() ? "default" : "danger"} hint="Output less input" />
         </div>
         {!s.withholdingDeducted.isZero() || !s.withholdingSuffered.isZero() ? (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Stat label="Withholding deducted" value={f.money(s.withholdingDeducted)} hint="Held from suppliers, owed to the tax authority" />
             <Stat label="Withholding suffered" value={f.money(s.withholdingSuffered)} hint="Held by customers, claimable" />
           </div>

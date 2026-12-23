@@ -63,7 +63,7 @@ export default async function ReconcilePage({ params }: { params: Promise<{ id: 
         <StatusBadge status={rec.status} />
         {view.statementLines.length ? <span className="text-muted-foreground text-sm">{matchedLines} of {view.statementLines.length} imported statement lines matched</span> : null}
       </div>
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Stat label="Statement balance" value={money(rec.statementBalance)} />
         <Stat label="Book balance on that date" value={money(view.book)} hint="From the ledger" />
         <Stat label="Difference" value={money(view.difference)} tone={view.difference.isZero() ? "success" : "danger"} />

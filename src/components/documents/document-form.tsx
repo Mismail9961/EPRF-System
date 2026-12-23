@@ -58,6 +58,7 @@ function Header({ options, locked }: { options: DocumentFormOptions; locked: boo
       {cfg.period ? <DateField name="periodFrom" label="Period from" /> : null}
       {cfg.period ? <DateField name="periodTo" label="Period to" /> : null}
       {cfg.stock && options.warehouses.length > 1 ? <SelectField name="warehouseId" label="Warehouse" options={options.warehouses.map((w) => ({ value: w.id, label: w.name }))} /> : null}
+      {options.jobs.length > 0 ? <ComboboxField name="jobId" label="Job" options={options.jobs} allowEmpty placeholder="Optional" description="Every line counts towards this job unless the line says otherwise." /> : null}
       {cfg.priced ? <SelectField name="currency" label="Currency" options={options.currencies.map((c) => ({ value: c, label: c }))} /> : null}
       {cfg.priced && currency !== options.baseCurrency ? (
         <TextField name="exchangeRate" label={`Rate: 1 ${currency} in ${options.baseCurrency}`} inputMode="decimal" description="Blank uses the latest rate from Settings → Currencies." />

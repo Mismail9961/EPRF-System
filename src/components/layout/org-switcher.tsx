@@ -68,12 +68,12 @@ export function OrgSwitcher({
           <Button
             variant="ghost"
             disabled={pending}
-            className="h-9 max-w-[13rem] gap-2 px-2 font-medium"
+            className="h-9 max-w-[13rem] min-w-0 shrink gap-2 px-2 font-medium"
           >
             <span className="bg-accent text-accent-foreground flex size-6 shrink-0 items-center justify-center rounded-md">
               <Building2 className="size-3.5" aria-hidden="true" />
             </span>
-            <span className="truncate">{active?.name ?? "Select company"}</span>
+            <span className="truncate max-sm:sr-only">{active?.name ?? "Select company"}</span>
             <ChevronsUpDown
               className="text-muted-foreground size-3.5 shrink-0"
               aria-hidden="true"

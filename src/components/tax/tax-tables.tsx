@@ -23,7 +23,7 @@ export function SummaryTable({ s, f, from, to }: { s: Awaited<ReturnType<typeof 
     v.isZero() ? <span className="text-muted-foreground">—</span> : <Link className="hover:underline" href={`/tax-center/transactions?rate=${id}&from=${from}&to=${to}`}>{f.amount(v)}</Link>;
   return (
     <Panel title="By tax rate" bodyClassName="p-0">
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <Table>
           <TableHeader>
             <TableRow>
@@ -66,7 +66,7 @@ type Rate = Awaited<ReturnType<typeof listTaxRates>>[number];
 export function RatesTable({ rates, canEdit, canDelete, liabilities, assets, defaultAccounts }: { rates: Rate[]; canEdit: boolean; canDelete: boolean; liabilities: Option[]; assets: Option[]; defaultAccounts: { output: string; input: string } }) {
   return (
     <Panel title="Tax rates" actions={canEdit ? <TaxRateDialog liabilities={liabilities} assets={assets} defaultAccounts={defaultAccounts} /> : null} bodyClassName="p-0">
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <Table>
           <TableHeader>
             <TableRow><TableHead>Name</TableHead><TableHead className="text-right">Rate</TableHead><TableHead>Kind</TableHead><TableHead>Collected to</TableHead><TableHead>Paid to</TableHead><TableHead className="w-40" /></TableRow>
@@ -137,7 +137,7 @@ type Period = Awaited<ReturnType<typeof listFilingPeriods>>[number];
 export function PeriodsTable({ periods, f, today, canApprove, canDelete, actions }: { periods: Period[]; f: F; today: string; canApprove: boolean; canDelete: boolean; actions: React.ReactNode }) {
   return (
     <Panel title="Tax returns" actions={actions} bodyClassName="p-0">
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <Table>
           <TableHeader>
             <TableRow>

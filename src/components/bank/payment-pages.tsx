@@ -170,7 +170,7 @@ export async function PaymentDetailPage({ direction, params }: { direction: Dire
         <StatusBadge status={p.status} label={p.status === "VOID" ? "Void" : "Posted"} />
         {unapplied.greaterThan(0) ? <StatusBadge status="UNAPPLIED" label={`${f.amount(unapplied)} unapplied`} /> : null}
       </div>
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Stat label={direction === "RECEIVE" ? "Received" : "Paid"} value={money(p.amount)} hint={p.bankAccount.name} />
         <Stat label="Tax withheld" value={money(p.withholdingTaxAmount)} />
         <Stat label="Unapplied" value={money(p.unapplied)} />

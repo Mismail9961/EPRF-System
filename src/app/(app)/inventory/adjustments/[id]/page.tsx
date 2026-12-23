@@ -62,7 +62,7 @@ export default async function AdjustmentPage({ params }: { params: Promise<{ id:
         />
       </Panel>
       <Panel title="Items" bodyClassName="p-0">
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>

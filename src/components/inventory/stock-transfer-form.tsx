@@ -24,7 +24,7 @@ function Lines({ items }: { items: StockItemOption[] }) {
   const errors = formState.errors.lines;
   return (
     <div className="min-w-0 space-y-3 sm:col-span-2">
-      <div className="overflow-x-auto rounded-lg border">
+      <div className="relative overflow-x-auto rounded-lg border">
         <table className="w-full min-w-[36rem] text-sm">
           <thead className="bg-muted/50 text-muted-foreground text-left text-xs">
             <tr>

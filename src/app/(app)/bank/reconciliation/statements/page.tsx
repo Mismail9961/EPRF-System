@@ -74,7 +74,7 @@ export default async function StatementLinesPage({ searchParams }: { searchParam
           {lines.length === 0 ? (
             <EmptyState icon={FileSpreadsheet} title={show === "all" ? "No statement lines" : `No ${show} lines`} description={show === "all" ? `Import a CSV statement for ${account.name} to match it against the books.` : undefined} />
           ) : (
-            <div className="bg-card overflow-x-auto rounded-xl border">
+            <div className="relative bg-card overflow-x-auto rounded-xl border">
               <Table>
                 <TableHeader>
                   <TableRow>
