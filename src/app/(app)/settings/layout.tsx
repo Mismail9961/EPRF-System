@@ -13,6 +13,7 @@ export default async function SettingsLayout({ children }: { children: React.Rea
     { href: "/settings/fiscal-years", title: "Fiscal years & locking" },
     { href: "/settings/numbering", title: "Document numbers" },
     { href: "/settings/pdf", title: "PDF template" },
+    { href: "/settings/fbr", title: "FBR Digital Invoicing" },
     { href: "/settings/masters", title: "Units, terms & categories" },
     ...(can(ctx.permissions, "users", "view") ? [{ href: "/settings/users", title: "Users & roles" }] : []),
     { href: "/settings/email", title: "Email" },

@@ -119,7 +119,7 @@ export function partyDefaults(
     id: string; type: string; code: string; name: string; displayName: string | null; email: string | null; phone: string | null;
     mobile: string | null; website: string | null; ntn: string | null; strn: string | null; billingAddress: unknown; shippingAddress: unknown;
     paymentTermId: string | null; creditLimit: { toString(): string } | null; currency: string | null; openingBalance: { toString(): string };
-    openingBalanceDate: Date | null; notes: string | null;
+    openingBalanceDate: Date | null; notes: string | null; fbrProvince: string | null; fbrRegistrationType: string | null;
   },
   defaultTermId = "",
 ): PartyInput {
@@ -127,7 +127,7 @@ export function partyDefaults(
     return {
       id: "", kind, alsoOther: false, code: "", name: "", displayName: "", email: "", phone: "", mobile: "", website: "", ntn: "", strn: "",
       billingAddress: { ...EMPTY_ADDRESS }, shippingSame: true, shippingAddress: { ...EMPTY_ADDRESS }, paymentTermId: defaultTermId,
-      creditLimit: "", currency: "", openingBalance: "", openingBalanceDate: "", notes: "",
+      creditLimit: "", currency: "", openingBalance: "", openingBalanceDate: "", notes: "", fbrProvince: "", fbrRegistrationType: "",
     };
   }
   const billing = readAddress(party.billingAddress);
@@ -155,5 +155,7 @@ export function partyDefaults(
     openingBalance: D(amount).isZero() ? "" : amount,
     openingBalanceDate: party.openingBalanceDate ? party.openingBalanceDate.toISOString().slice(0, 10) : "",
     notes: party.notes ?? "",
+    fbrProvince: party.fbrProvince ?? "",
+    fbrRegistrationType: party.fbrRegistrationType === "REGISTERED" || party.fbrRegistrationType === "UNREGISTERED" ? party.fbrRegistrationType : "",
   };
 }
