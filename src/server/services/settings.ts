@@ -16,7 +16,8 @@ import { recordAudit } from "@/server/audit";
 import { type TenantContext, scope } from "@/server/tenant";
 
 export async function getOrganization(ctx: TenantContext) {
-  const org = await db.organization.findUnique({ where: { id: ctx.organizationId } });
+  // FBR tokens never leave src/server/fbr, even as ciphertext.
+  const org = await db.organization.findUnique({ where: { id: ctx.organizationId }, omit: { fbrSandboxToken: true, fbrProductionToken: true } });
   if (!org) throw new NotFoundError("Company");
   return org;
 }

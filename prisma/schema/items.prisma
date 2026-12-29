@@ -29,6 +29,14 @@ model Item {
   imageUrl           String?
   /// Weighted-average unit cost, recomputed on every inbound movement.
   avgCost            Decimal  @default(0) @db.Decimal(18, 6)
+  /// FBR Digital Invoicing: PCT/HS code, unit, sale type and SRO reference as FBR names them.
+  hsCode             String?
+  fbrUom             String?
+  fbrSaleType        String?
+  sroScheduleNo      String?
+  sroItemSerialNo    String?
+  /// Printed retail price per unit, for Third Schedule goods.
+  fbrRetailPrice     Decimal? @db.Decimal(18, 4)
   isActive           Boolean  @default(true)
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt

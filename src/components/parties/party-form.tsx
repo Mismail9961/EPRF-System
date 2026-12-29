@@ -6,6 +6,7 @@ import { DateField, MoneyField, SelectField, SwitchField, TextField, TextareaFie
 import { FormSection, FormShell } from "@/components/forms/form-shell";
 import { useActionForm } from "@/components/forms/use-action-form";
 import { CURRENCIES } from "@/lib/countries";
+import { FBR_REGISTRATION_LABELS, FBR_REGISTRATION_TYPES } from "@/lib/fbr/constants";
 import { type PartyInput, partySchema } from "@/lib/validations/parties";
 import { createCustomer, createSupplier, saveCustomer, saveSupplier } from "@/server/actions/parties";
 
@@ -37,12 +38,15 @@ export function PartyForm({
   terms,
   nextCode,
   openingLocked,
+  provinces = [],
 }: {
   defaults: PartyInput;
   terms: { id: string; name: string }[];
   nextCode: string | null;
   /** Payments are applied to the opening balance, so it cannot change here. */
   openingLocked: boolean;
+  /** FBR province names, from PRAL's list when the company has synced it. */
+  provinces?: readonly string[];
 }) {
   const kind = defaults.kind;
   const isNew = !defaults.id;
@@ -77,9 +81,15 @@ export function PartyForm({
         <TextField name="website" label="Website" type="url" />
       </FormSection>
       <FormSection title="Tax registration">
-        <TextField name="ntn" label="NTN" />
+        <TextField name="ntn" label={kind === "CUSTOMER" ? "NTN / CNIC" : "NTN"} description={kind === "CUSTOMER" ? "7-digit NTN, or 13-digit CNIC for an individual." : undefined} />
         <TextField name="strn" label="STRN" />
       </FormSection>
+      {kind === "CUSTOMER" ? (
+        <FormSection title="FBR Digital Invoicing" description="Printed on invoices reported to FBR. Use the customer's province and registration as FBR has them.">
+          <SelectField name="fbrProvince" label="Province" allowEmpty emptyLabel="Not set" options={[...new Set([...provinces, ...(defaults.fbrProvince ? [defaults.fbrProvince] : [])])].map((p) => ({ value: p, label: p }))} />
+          <SelectField name="fbrRegistrationType" label="Sales tax registration" allowEmpty emptyLabel="Not set" options={FBR_REGISTRATION_TYPES.map((t) => ({ value: t, label: FBR_REGISTRATION_LABELS[t] }))} />
+        </FormSection>
+      ) : null}
       <FormSection title="Billing address">
         <AddressFields prefix="billingAddress" />
       </FormSection>

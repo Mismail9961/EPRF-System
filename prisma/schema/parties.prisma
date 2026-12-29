@@ -29,6 +29,12 @@ model Party {
   openingBalance      Decimal   @default(0) @db.Decimal(18, 4)
   openingBalanceDate  DateTime? @db.Date
   notes               String?
+  /// FBR Digital Invoicing: the buyer's province and registration, as FBR names them.
+  fbrProvince         String?
+  fbrRegistrationType FbrRegistrationType?
+  /// Last answer from FBR's active-taxpayer (STATL) check, and when it was asked.
+  fbrStatlStatus      String?
+  fbrStatlCheckedAt   DateTime?
   isActive            Boolean   @default(true)
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt

@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { CURRENCY_CODES } from "@/lib/countries";
 
+import { fbrPartyFields } from "./fbr";
 import { optionalEmail, optionalId, optionalIsoDate, optionalMoney, optionalText, requiredText } from "./common";
 
 export const addressSchema = z.object({
@@ -53,6 +54,7 @@ export const partySchema = z
     openingBalance: optionalMoney("Opening balance"),
     openingBalanceDate: optionalIsoDate("Opening balance date"),
     notes: optionalText("Notes", 5000),
+    ...fbrPartyFields,
   })
   .refine((v) => !/[1-9]/.test(v.openingBalance) || v.openingBalanceDate !== "", {
     message: "Give the date the opening balance is as at.",
