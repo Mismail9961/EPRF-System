@@ -1,13 +1,15 @@
 "use server";
 
+import { after } from "next/server";
 import { z } from "zod";
 
 import { applyCreditSchema, documentSchema, sendDocumentSchema, voidDocumentSchema } from "@/lib/validations/documents";
 import { DOC_TYPES } from "@/lib/documents/config";
-import { ForbiddenError, NotFoundError } from "@/lib/errors";
+import { ForbiddenError, NotFoundError, isAppError } from "@/lib/errors";
 import { defineAction, idInput } from "@/server/action";
 import { applicationSourceId, applyCredit, removeApplication } from "@/server/services/documents/apply";
-import { approveDocument, cancelDocument, voidDocument } from "@/server/services/documents/post";
+import { cancelDocument, voidDocument } from "@/server/services/documents/post";
+import { approveWithFbr, fbrAppliesTo, processFbrQueue } from "@/server/services/fbr/invoice";
 import { deleteDraft, saveDocument } from "@/server/services/documents/save";
 import { documentTypeOf } from "@/server/services/documents/queries";
 import { sendDocument } from "@/server/services/documents/send";
@@ -24,15 +26,32 @@ async function salesOnly(ctx: TenantContext, idOrType: { id?: string; type?: str
   if (DOC_TYPES[type]?.direction !== "SALES") throw new ForbiddenError("This is not a sales document.");
 }
 
-export const saveSalesDocument = defineAction(documentSchema, ["sales", "create"], async (ctx, input) => {
+export const saveSalesDocument = defineAction(documentSchema, ["sales", "create"], async (ctx, input): Promise<{ id: string; number: string; notice?: string }> => {
   // Editing a draft needs edit; "Save and approve" also needs approve.
   await salesOnly(ctx, { type: input.type });
   if (input.id) await salesOnly(ctx, { id: input.id });
   if (input.id) await requirePermission("sales", "edit");
   if (input.approve) await requirePermission("sales", "approve");
-  return saveDocument(ctx, input);
+  if (!input.approve || !(await fbrAppliesTo(ctx, input.type))) return saveDocument(ctx, input);
+
+  // FBR is called outside the transaction (D43): save the draft, then approve through FBR.
+  // If FBR refuses it, the draft stays, with FBR's reasons on it.
+  const saved = await saveDocument(ctx, { ...input, approve: false });
+  try {
+    const approved = await approveWithFbr(ctx, saved.id);
+    after(() => processFbrQueue(ctx, 5));
+    return { ...saved, ...(approved.fbr ? { notice: approved.fbr } : {}) };
+  } catch (error) {
+    if (!isAppError(error)) throw error;
+    return { ...saved, notice: `Saved as a draft. ${error.message}` };
+  }
 });
-export const approveSalesDocument = defineAction(idInput, ["sales", "approve"], async (ctx, { id }) => (await salesOnly(ctx, { id }), approveDocument(ctx, id)));
+export const approveSalesDocument = defineAction(idInput, ["sales", "approve"], async (ctx, { id }) => {
+  await salesOnly(ctx, { id });
+  const approved = await approveWithFbr(ctx, id);
+  if (approved.fbr) after(() => processFbrQueue(ctx, 5));
+  return approved;
+});
 export const voidSalesDocument = defineAction(voidDocumentSchema, ["sales", "delete"], async (ctx, { id, reason }) => (await salesOnly(ctx, { id }), voidDocument(ctx, id, reason)));
 export const cancelSalesDocument = defineAction(voidDocumentSchema, ["sales", "edit"], async (ctx, { id, reason }) => (await salesOnly(ctx, { id }), cancelDocument(ctx, id, reason)));
 export const deleteSalesDraft = defineAction(idInput, ["sales", "delete"], async (ctx, { id }) => (await salesOnly(ctx, { id }), deleteDraft(ctx, id)));

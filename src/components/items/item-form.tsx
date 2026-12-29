@@ -6,6 +6,7 @@ import { ComboboxField, DateField, MoneyField, type Option, SelectField, TextFie
 import { ImageUpload } from "@/components/forms/file-upload";
 import { FormSection, FormShell } from "@/components/forms/form-shell";
 import { useActionForm } from "@/components/forms/use-action-form";
+import { FBR_DEFAULT_SALE_TYPE } from "@/lib/fbr/constants";
 import { ITEM_TYPES, ITEM_TYPE_LABELS, type ItemInput, itemSchema } from "@/lib/validations/items";
 import { createItem, updateItem } from "@/server/actions/items";
 
@@ -18,6 +19,35 @@ export interface ItemFormOptions {
   inventoryAccounts: Option[];
   warehouses: { id: string; name: string }[];
   nextSku: string | null;
+  /** FBR Digital Invoicing (D43): PRAL's units and sale types, once synced. */
+  fbr: { enabled: boolean; uoms: string[]; saleTypes: string[] };
+}
+
+const choices = (list: string[], current: string) => [...new Set([...list, ...(current ? [current] : [])])].map((v) => ({ value: v, label: v }));
+
+function FbrSection({ options }: { options: ItemFormOptions }) {
+  const { watch } = useFormContext<ItemInput>();
+  const uom = watch("fbrUom");
+  const saleType = watch("fbrSaleType");
+  if (!options.fbr.enabled && !watch("hsCode") && !uom) return null;
+  return (
+    <FormSection title="FBR Digital Invoicing" description="Every line of an invoice reported to FBR carries these. Use FBR's own codes and wording.">
+      <TextField name="hsCode" label="HS code (PCT)" placeholder="0101.2100" description="The 8-digit PCT code, with a dot." />
+      {options.fbr.uoms.length > 0 ? (
+        <ComboboxField name="fbrUom" label="FBR unit of measure" allowEmpty options={choices(options.fbr.uoms, uom)} placeholder="Choose" />
+      ) : (
+        <TextField name="fbrUom" label="FBR unit of measure" placeholder="Numbers, pieces, units" description="Refresh FBR reference data in Settings to choose from FBR's list." />
+      )}
+      {options.fbr.saleTypes.length > 0 ? (
+        <ComboboxField name="fbrSaleType" label="Sale type" allowEmpty options={choices(options.fbr.saleTypes, saleType)} placeholder={FBR_DEFAULT_SALE_TYPE} />
+      ) : (
+        <TextField name="fbrSaleType" label="Sale type" placeholder={FBR_DEFAULT_SALE_TYPE} description="Blank means goods at standard rate." />
+      )}
+      <MoneyField name="fbrRetailPrice" label="Printed retail price" placeholder="Third Schedule goods only" />
+      <TextField name="sroScheduleNo" label="SRO / schedule number" description="Reduced-rate, zero-rated or exempt items only." />
+      <TextField name="sroItemSerialNo" label="SRO item serial number" />
+    </FormSection>
+  );
 }
 
 function ImageField() {
@@ -101,6 +131,7 @@ export function ItemForm({ defaults, options }: { defaults: ItemInput; options: 
           description="Stock items post cost of sales here; other items post their purchase cost here."
         />
       </FormSection>
+      <FbrSection options={options} />
       <StockSections options={options} isNew={isNew} />
     </FormShell>
   );

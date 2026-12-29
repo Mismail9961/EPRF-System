@@ -43,7 +43,7 @@ export async function buildMasters(ctx: TenantContext, start: string) {
   const party = (kind: PartyInput["kind"], name: string, city: string, creditLimit = "", opening = ""): PartyInput => ({
     id: "", kind, alsoOther: false, code: "", name, displayName: "", email: "", phone: "", mobile: "", website: "", ntn: "", strn: "",
     billingAddress: { ...EMPTY_ADDRESS, city, country: "Pakistan" }, shippingSame: true, shippingAddress: EMPTY_ADDRESS,
-    paymentTermId: term.id, creditLimit, currency: "", openingBalance: opening, openingBalanceDate: opening ? start : "", notes: "",
+    paymentTermId: term.id, creditLimit, currency: "", openingBalance: opening, openingBalanceDate: opening ? start : "", notes: "", fbrProvince: "", fbrRegistrationType: "",
   });
   const customers: string[] = [];
   for (const [i, [name, city, limit]] of CUSTOMERS.entries()) customers.push((await saveParty(ctx, party("CUSTOMER", name, city, limit, i === 7 ? "95000" : ""))).id);
@@ -57,6 +57,7 @@ export async function buildMasters(ctx: TenantContext, start: string) {
       id: "", type: i.type, name: i.name, sku: i.sku, barcode: "", description: "", categoryId: "", unitId: stock ? unit.id : "", salePrice: String(i.sale), purchasePrice: stock ? String(i.cost) : "",
       salesTaxRateId: tax.id, purchaseTaxRateId: stock ? tax.id : "", incomeAccountId: "", expenseAccountId: "", inventoryAccountId: "", reorderLevel: stock ? String(i.reorder) : "", imageUrl: "",
       openingDate: stock ? start : "", opening: stock ? [{ warehouseId: warehouse.id, quantity: String(i.opening), unitCost: String(i.cost) }] : [],
+      hsCode: "", fbrUom: "", fbrSaleType: "", sroScheduleNo: "", sroItemSerialNo: "", fbrRetailPrice: "",
     });
     items.push(id);
   }

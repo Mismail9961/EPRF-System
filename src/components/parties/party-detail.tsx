@@ -1,21 +1,24 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { FileDown, Pencil, Plus, Wallet } from "lucide-react";
+import { FileDown, Pencil, Plus, ShieldCheck, Wallet } from "lucide-react";
 
 import { DateRangeForm } from "@/components/common/date-range-form";
 import { DetailList, Panel, Stat } from "@/components/common/display";
 import { LinkTabs } from "@/components/common/link-tabs";
 import { StatusBadge } from "@/components/common/status-badge";
+import { FbrActionButton } from "@/components/fbr/fbr-controls";
 import { PageHeader, PageShell } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { documentLabel } from "@/lib/document-types";
 import { isAppError } from "@/lib/errors";
+import { FBR_REGISTRATION_LABELS } from "@/lib/fbr/constants";
 import { formatters } from "@/lib/format";
 import { can } from "@/lib/permissions";
 import { documentHref, sourceHref } from "@/lib/source-links";
 import { parseDate } from "@/lib/validations/common";
 import { type PartyKind, formatAddress, readAddress } from "@/lib/validations/parties";
+import { checkCustomerWithFbr } from "@/server/actions/fbr";
 import { documentDue, partyDocuments, partyPayments, partyStatement, partySummary } from "@/server/services/party-activity";
 import { getParty } from "@/server/services/parties";
 import { fiscalYearFor } from "@/server/services/settings";
@@ -111,7 +114,12 @@ async function Overview({
         <Stat label="Overdue" value={f.money(summary.overdue)} tone={summary.overdue.isZero() ? "default" : "danger"} hint={`${summary.openCount} open ${kind === "CUSTOMER" ? "invoice" : "bill"}${summary.openCount === 1 ? "" : "s"}`} />
         <Stat label="Credit limit" value={party.creditLimit ? f.money(party.creditLimit) : "None"} hint={overLimit ? "Balance is over the limit." : undefined} tone={overLimit ? "danger" : "default"} />
       </div>
-      <Panel title="Details">
+      <Panel
+        title="Details"
+        actions={kind === "CUSTOMER" && ctx.fbrEnabled && can(ctx.permissions, "customers", "edit") && party.ntn ? (
+          <FbrActionButton label="Check with FBR" icon={<ShieldCheck className="size-4" aria-hidden="true" />} action={checkCustomerWithFbr} input={{ id: party.id }} />
+        ) : null}
+      >
         <DetailList
           columns={3}
           items={[
@@ -119,13 +127,20 @@ async function Overview({
             { label: "Phone", value: party.phone ?? "—" },
             { label: "Mobile", value: party.mobile ?? "—" },
             { label: "Website", value: party.website ?? "—" },
-            { label: "NTN", value: party.ntn ?? "—" },
+            { label: kind === "CUSTOMER" ? "NTN / CNIC" : "NTN", value: party.ntn ?? "—" },
             { label: "STRN", value: party.strn ?? "—" },
             { label: "Payment terms", value: party.paymentTerm?.name ?? "Due on receipt" },
             { label: "Currency", value: party.currency ?? ctx.baseCurrency },
             { label: "Opening balance", value: party.openingBalanceDate ? `${f.money(party.openingBalance)} as at ${f.date(party.openingBalanceDate)}` : "None" },
             { label: "Billing address", value: billing || "—", className: "sm:col-span-2 lg:col-span-1" },
             { label: "Shipping address", value: shipping || "—", className: "sm:col-span-2 lg:col-span-2" },
+            ...(kind === "CUSTOMER" && (ctx.fbrEnabled || party.fbrProvince || party.fbrRegistrationType)
+              ? [
+                  { label: "FBR province", value: party.fbrProvince ?? "Not set" },
+                  { label: "FBR registration", value: party.fbrRegistrationType ? FBR_REGISTRATION_LABELS[party.fbrRegistrationType] : "Not set" },
+                  { label: "FBR active taxpayer check", value: party.fbrStatlCheckedAt ? `${party.fbrStatlStatus ?? "Unknown"}, ${f.dateTime(party.fbrStatlCheckedAt)}` : "Not checked" },
+                ]
+              : []),
           ]}
         />
       </Panel>

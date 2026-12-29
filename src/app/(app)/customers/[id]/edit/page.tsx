@@ -17,11 +17,11 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     if (isAppError(e) && e.status === 404) notFound();
     throw e;
   });
-  const [{ terms }, locked] = await Promise.all([partyFormOptions(ctx), openingLocked(ctx, "CUSTOMER", id)]);
+  const [{ terms, provinces }, locked] = await Promise.all([partyFormOptions(ctx), openingLocked(ctx, "CUSTOMER", id)]);
   return (
     <PageShell>
       <PageHeader title={`Edit ${party.name}`} />
-      <PartyForm defaults={partyDefaults("CUSTOMER", party)} terms={terms} nextCode={null} openingLocked={locked} />
+      <PartyForm defaults={partyDefaults("CUSTOMER", party)} terms={terms} nextCode={null} provinces={provinces} openingLocked={locked} />
     </PageShell>
   );
 }
