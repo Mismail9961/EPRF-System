@@ -29,10 +29,6 @@ export interface PdfDocumentModel {
   notes: string | null;
   terms: string | null;
   status: string | null;
-  /** FBR Digital Invoicing (D43): set once FBR has accepted the invoice. */
-  fbr: { invoiceNumber: string; qr: string; logo: string | null; lines: string[] } | null;
-  /** Said instead when the document should be with FBR but is not yet. */
-  fbrNotice: string | null;
 }
 
 export interface PdfStatementModel {
@@ -68,11 +64,6 @@ export const pdfStyles = StyleSheet.create({
   grand: { borderTopWidth: 1, borderColor: "#d1d5db", marginTop: 3, paddingTop: 5, fontFamily: "Helvetica-Bold", fontSize: 10.5 },
   words: { marginTop: 10, fontSize: 8.5 },
   section: { marginTop: 16 },
-  fbr: { marginTop: 14, flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 0.5, borderColor: "#d1d5db", borderRadius: 3, padding: 8 },
-  fbrLogo: { width: 72, height: 48, objectFit: "contain" },
-  /** 1 × 1 inch, as PRAL's spec asks (guide §6.4). */
-  fbrQr: { width: 72, height: 72 },
-  fbrNotice: { marginTop: 14, borderWidth: 1, borderColor: "#b45309", color: "#92400e", borderRadius: 3, padding: 8, fontSize: 8.5 },
   footer: { position: "absolute", bottom: 24, left: 40, right: 40, flexDirection: "row", justifyContent: "space-between", fontSize: 7.5, color: "#9ca3af" },
 });
 
@@ -169,21 +160,6 @@ export function DocumentPdf({ m }: { m: PdfDocumentModel }) {
           </View>
         ) : null}
         {m.amountInWords ? <Text style={pdfStyles.words}>Amount in words: {m.amountInWords}</Text> : null}
-        {m.fbr ? (
-          <View style={pdfStyles.fbr} wrap={false}>
-            {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf's Image has no alt; the text beside it says what it is */}
-            {m.fbr.logo ? <Image src={m.fbr.logo} style={pdfStyles.fbrLogo} /> : <View style={{ width: 80 }}><Text style={pdfStyles.strong}>FBR Digital</Text><Text style={pdfStyles.strong}>Invoicing System</Text></View>}
-            {/* eslint-disable-next-line jsx-a11y/alt-text -- the FBR invoice number it encodes is printed beside it */}
-            <Image src={m.fbr.qr} style={pdfStyles.fbrQr} />
-            <View style={{ flex: 1 }}>
-              <Text style={pdfStyles.label}>FBR invoice number</Text>
-              <Text style={[pdfStyles.strong, { fontSize: 10.5 }]}>{m.fbr.invoiceNumber}</Text>
-              {m.fbr.lines.map((l) => <Text key={l} style={pdfStyles.muted}>{l}</Text>)}
-            </View>
-          </View>
-        ) : m.fbrNotice ? (
-          <Text style={pdfStyles.fbrNotice} wrap={false}>{m.fbrNotice}</Text>
-        ) : null}
         {m.notes ? (
           <View style={pdfStyles.section} wrap={false}>
             <Text style={pdfStyles.label}>Notes</Text>

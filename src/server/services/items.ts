@@ -2,7 +2,7 @@ import "server-only";
 
 import type { AccountType, ItemType, Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
-import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
+import { ConflictError, NotFoundError } from "@/lib/errors";
 import { type ListParams, paginate } from "@/lib/list-params";
 import { D, type Decimal, isZero, toDbString } from "@/lib/money";
 import { decimalString, nullable, parseDate } from "@/lib/validations/common";
@@ -127,14 +127,6 @@ async function assertRefs(tx: Tx, ctx: TenantContext, input: ItemInput) {
     const found = await (tx[model] as any).findFirst({ where: { id, ...scope(ctx) }, select: { id: true } });
     if (!found) throw new NotFoundError(label);
   }
-  // Once PRAL's HS code list is synced (D43), only codes FBR knows are accepted.
-  if (input.hsCode) {
-    const [known, listed] = await Promise.all([
-      tx.fbrReference.count({ where: { ...scope(ctx), kind: "HS_CODE", code: input.hsCode } }),
-      tx.fbrReference.count({ where: { ...scope(ctx), kind: "HS_CODE" }, take: 1 }),
-    ]);
-    if (listed > 0 && known === 0) throw new ValidationError("FBR's HS code list has no such code.", { hsCode: [`${input.hsCode} is not in FBR's HS code list.`] });
-  }
 }
 
 function itemData(input: ItemInput) {
@@ -154,12 +146,6 @@ function itemData(input: ItemInput) {
     inventoryAccountId: input.type === "INVENTORY" ? nullable(input.inventoryAccountId) : null,
     reorderLevel: input.reorderLevel ? decimalString(input.reorderLevel) : "0",
     imageUrl: nullable(input.imageUrl),
-    hsCode: nullable(input.hsCode),
-    fbrUom: nullable(input.fbrUom),
-    fbrSaleType: nullable(input.fbrSaleType),
-    sroScheduleNo: nullable(input.sroScheduleNo),
-    sroItemSerialNo: nullable(input.sroItemSerialNo),
-    fbrRetailPrice: input.fbrRetailPrice ? decimalString(input.fbrRetailPrice) : null,
   };
 }
 
@@ -287,15 +273,7 @@ export async function itemFormOptions(ctx: TenantContext) {
     db.warehouse.findMany({ where: { ...scope(ctx), isActive: true }, orderBy: [{ isDefault: "desc" }, { name: "asc" }], select: { id: true, name: true } }),
     peekNumber(db, ctx.organizationId, "ITEM"),
   ]);
-  const fbr = await db.fbrReference.findMany({ where: { ...scope(ctx), kind: { in: ["UOM", "SALE_TYPE"] } }, orderBy: { description: "asc" }, select: { kind: true, description: true } });
-  return {
-    categories, units, taxRates, accounts, warehouses, nextSku,
-    fbr: {
-      enabled: ctx.fbrEnabled,
-      uoms: fbr.filter((r) => r.kind === "UOM").map((r) => r.description),
-      saleTypes: fbr.filter((r) => r.kind === "SALE_TYPE").map((r) => r.description),
-    },
-  };
+  return { categories, units, taxRates, accounts, warehouses, nextSku };
 }
 
 export const toMoneyString = (v: { toString(): string } | null) => (v ? toDbString(v.toString(), 2) : "");

@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { Topbar } from "@/components/layout/topbar";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
@@ -39,12 +37,6 @@ export default async function AppLayout({
           notifications={notifications.items}
           unreadCount={notifications.unreadCount}
         />
-        {ctx.fbrEnabled && ctx.fbrEnvironment === "SANDBOX" ? (
-          <div role="status" className="bg-warning/20 text-warning-foreground dark:text-warning border-b px-4 py-1.5 text-center text-xs font-medium">
-            FBR sandbox: invoices are sent to FBR&apos;s test system and are not reported for tax.{" "}
-            <Link className="underline" href="/settings/fbr">FBR settings</Link>
-          </div>
-        ) : null}
         <main className="min-w-0 flex-1">{children}</main>
       </SidebarInset>
     </SidebarProvider>

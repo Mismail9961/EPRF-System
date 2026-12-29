@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-import { fbrItemFields } from "./fbr";
 import { isoDate, optionalId, optionalMoney, optionalQuantity, optionalText, requiredText } from "./common";
 
 export const ITEM_TYPES = ["INVENTORY", "NON_INVENTORY", "SERVICE"] as const;
@@ -33,7 +32,6 @@ export const itemSchema = z
     imageUrl: optionalText("Image", 500),
     openingDate: z.string().trim(),
     opening: z.array(openingLine).max(100),
-    ...fbrItemFields,
   })
   .superRefine((v, ctx) => {
     const hasStock = v.opening.some((o) => /[1-9]/.test(o.quantity));

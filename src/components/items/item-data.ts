@@ -17,7 +17,6 @@ export function toFormOptions(o: RawOptions): ItemFormOptions {
     inventoryAccounts: o.accounts.filter((a) => a.type === "ASSET" && a.subType === "INVENTORY").map(acct),
     warehouses: o.warehouses,
     nextSku: o.nextSku,
-    fbr: o.fbr,
   };
 }
 
@@ -31,7 +30,6 @@ export function itemDefaults(
     unitId: string | null; salePrice: { toString(): string }; purchasePrice: { toString(): string }; salesTaxRateId: string | null;
     purchaseTaxRateId: string | null; incomeAccountId: string | null; expenseAccountId: string | null; inventoryAccountId: string | null;
     reorderLevel: { toString(): string }; imageUrl: string | null;
-    hsCode: string | null; fbrUom: string | null; fbrSaleType: string | null; sroScheduleNo: string | null; sroItemSerialNo: string | null; fbrRetailPrice: { toString(): string } | null;
   },
 ): ItemInput {
   return {
@@ -54,11 +52,5 @@ export function itemDefaults(
     imageUrl: item?.imageUrl ?? "",
     openingDate: today,
     opening: item ? [] : o.warehouses.map((w) => ({ warehouseId: w.id, quantity: "", unitCost: "" })),
-    hsCode: item?.hsCode ?? "",
-    fbrUom: item?.fbrUom ?? "",
-    fbrSaleType: item?.fbrSaleType ?? "",
-    sroScheduleNo: item?.sroScheduleNo ?? "",
-    sroItemSerialNo: item?.sroItemSerialNo ?? "",
-    fbrRetailPrice: item?.fbrRetailPrice ? D(item.fbrRetailPrice.toString()).toString() : "",
   };
 }

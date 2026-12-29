@@ -10,11 +10,11 @@ export const metadata: Metadata = { title: "New customer" };
 
 export default async function Page() {
   const ctx = await requirePagePermission("customers", "create");
-  const [{ terms, defaultTermId, provinces }, nextCode] = await Promise.all([partyFormOptions(ctx), nextPartyCode(ctx, "CUSTOMER")]);
+  const [{ terms, defaultTermId }, nextCode] = await Promise.all([partyFormOptions(ctx), nextPartyCode(ctx, "CUSTOMER")]);
   return (
     <PageShell>
       <PageHeader title="New customer" />
-      <PartyForm defaults={partyDefaults("CUSTOMER", undefined, defaultTermId)} terms={terms} nextCode={nextCode} provinces={provinces} openingLocked={false} />
+      <PartyForm defaults={partyDefaults("CUSTOMER", undefined, defaultTermId)} terms={terms} nextCode={nextCode} openingLocked={false} />
     </PageShell>
   );
 }

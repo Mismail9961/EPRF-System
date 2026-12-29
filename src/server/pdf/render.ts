@@ -9,9 +9,7 @@ import { configFor, statusLabel } from "@/lib/documents/config";
 import { formatters } from "@/lib/format";
 import { D, amountInWords, calculateDocumentTotals } from "@/lib/money";
 import { DocumentPdf, type PdfCompany, type PdfDocumentModel, StatementPdf } from "@/lib/pdf/document-pdf";
-import { isFbrDocumentType } from "@/lib/fbr/constants";
 import { formatAddress, readAddress } from "@/lib/validations/parties";
-import { fbrQrDataUrl } from "@/server/fbr/qr";
 import { getDocument } from "@/server/services/documents/queries";
 import { openAmount } from "@/server/services/documents/links";
 import { partyStatement } from "@/server/services/party-activity";
@@ -49,35 +47,8 @@ const partyBlock = (p: { name: string; phone: string | null; email: string | nul
     lines: [formatAddress(readAddress(address)), [p.phone, p.email].filter(Boolean).join("  "), [p.ntn && `NTN ${p.ntn}`, p.strn && `STRN ${p.strn}`].filter(Boolean).join("  ")].filter(Boolean),
   });
 
-/** FBR's number, QR code and logo once accepted; otherwise, for an invoice that should be with FBR, why it is not (D43). */
-async function fbrBlock(
-  doc: { type: string; status: string; fbrStatus: string | null; fbrInvoiceNumber: string | null; fbrSubmittedAt: Date | null; fbrEnvironment: string | null },
-  org: { fbrEnabled: boolean; fbrLogoUrl: string | null; fbrSoftwareRegNo: string | null },
-  f: ReturnType<typeof formatters>,
-): Promise<Pick<PdfDocumentModel, "fbr" | "fbrNotice">> {
-  if (!isFbrDocumentType(doc.type)) return { fbr: null, fbrNotice: null };
-  if (doc.fbrStatus === "ACCEPTED" && doc.fbrInvoiceNumber) {
-    const [qr, logo] = await Promise.all([fbrQrDataUrl(doc.fbrInvoiceNumber), inlineImage(org.fbrLogoUrl)]);
-    const lines = [
-      doc.fbrSubmittedAt ? `Reported to FBR ${f.dateTime(doc.fbrSubmittedAt)}` : "",
-      org.fbrSoftwareRegNo ? `Software registration ${org.fbrSoftwareRegNo}` : "",
-      doc.fbrEnvironment === "SANDBOX" ? "SANDBOX TEST INVOICE: not reported to FBR for tax." : "",
-    ].filter(Boolean);
-    return { fbr: { invoiceNumber: doc.fbrInvoiceNumber, qr, logo, lines }, fbrNotice: null };
-  }
-  if (["DRAFT", "VOID", "CANCELLED"].includes(doc.status)) return { fbr: null, fbrNotice: null };
-  if (doc.fbrStatus === "QUEUED" || doc.fbrStatus === "OFFLINE") return { fbr: null, fbrNotice: "Issued offline: this invoice has not reached FBR yet. FBR's invoice number and QR code will be on the copy printed after it is accepted." };
-  if (doc.fbrStatus === "REJECTED") return { fbr: null, fbrNotice: "FBR has not accepted this invoice. It carries no FBR invoice number." };
-  if (org.fbrEnabled) return { fbr: null, fbrNotice: "This invoice has not been reported to FBR." };
-  return { fbr: null, fbrNotice: null };
-}
-
 export async function documentPdfModel(ctx: TenantContext, id: string): Promise<{ model: PdfDocumentModel; fileName: string }> {
-  const [doc, co, fbrOrg] = await Promise.all([
-    getDocument(ctx, id),
-    company(ctx),
-    db.organization.findUniqueOrThrow({ where: { id: ctx.organizationId }, select: { fbrEnabled: true, fbrLogoUrl: true, fbrSoftwareRegNo: true } }),
-  ]);
+  const [doc, co] = await Promise.all([getDocument(ctx, id), company(ctx)]);
   const cfg = configFor(doc.type);
   const f = formatters(ctx);
   const money = (v: { toString(): string }) => f.money(v, doc.currency);
@@ -133,7 +104,6 @@ export async function documentPdfModel(ctx: TenantContext, id: string): Promise<
     notes: doc.notes,
     terms: doc.terms,
     status: ["DRAFT", "VOID", "CANCELLED", "PAID"].includes(doc.status) ? statusLabel(cfg, doc.status).toUpperCase() : null,
-    ...(await fbrBlock(doc, fbrOrg, f)),
   };
   return { model, fileName: `${doc.number}.pdf` };
 }

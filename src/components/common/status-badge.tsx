@@ -50,9 +50,6 @@ const STATUS_TONE: Record<string, Tone> = {
   ISSUED: "info",
   UNAPPLIED: "warning",
   SETTLED: "success",
-  QUEUED: "warning",
-  ACCEPTED: "success",
-  OFFLINE: "warning",
 };
 
 export function humanize(value: string): string {

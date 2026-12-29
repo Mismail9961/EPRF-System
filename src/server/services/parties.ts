@@ -2,7 +2,6 @@ import "server-only";
 
 import type { PartyType, Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
-import { FBR_PROVINCES } from "@/lib/fbr/constants";
 import { ConflictError, NotFoundError } from "@/lib/errors";
 import { type ListParams, paginate } from "@/lib/list-params";
 import { D, type Decimal, isZero, toDbString } from "@/lib/money";
@@ -175,8 +174,6 @@ function partyData(input: PartyInput) {
     creditLimit: input.creditLimit ? decimalString(input.creditLimit) : null,
     currency: nullable(input.currency),
     notes: nullable(input.notes),
-    fbrProvince: nullable(input.fbrProvince),
-    fbrRegistrationType: input.fbrRegistrationType || null,
   };
 }
 
@@ -301,16 +298,8 @@ export async function updatePartyNotes(ctx: TenantContext, kind: PartyKind, id: 
 }
 
 export async function partyFormOptions(ctx: TenantContext) {
-  const [terms, provinces] = await Promise.all([
-    db.paymentTerm.findMany({ where: { ...scope(ctx), isActive: true }, orderBy: { days: "asc" } }),
-    db.fbrReference.findMany({ where: { ...scope(ctx), kind: "PROVINCE" }, orderBy: { description: "asc" }, select: { description: true } }),
-  ]);
-  return {
-    terms,
-    defaultTermId: terms.find((t) => t.isDefault)?.id ?? "",
-    /** PRAL's spelling once synced (D43), else FBR's published list. */
-    provinces: provinces.length > 0 ? provinces.map((p) => p.description) : [...FBR_PROVINCES],
-  };
+  const terms = await db.paymentTerm.findMany({ where: { ...scope(ctx), isActive: true }, orderBy: { days: "asc" } });
+  return { terms, defaultTermId: terms.find((t) => t.isDefault)?.id ?? "" };
 }
 
 export { EMPTY_ADDRESS };
