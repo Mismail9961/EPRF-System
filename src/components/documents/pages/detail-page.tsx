@@ -6,7 +6,6 @@ import { DetailList, Panel, Stat } from "@/components/common/display";
 import { StatusBadge } from "@/components/common/status-badge";
 import { ApplyCreditDialog } from "@/components/documents/apply-credit-dialog";
 import { DocumentActions, type DocumentActionHandlers } from "@/components/documents/document-actions";
-import { DocumentFbrPanel } from "@/components/fbr/document-fbr-panel";
 import { PageHeader, PageShell } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -110,7 +109,6 @@ export async function DocumentDetailPage({
         <StatusBadge status={doc.status} label={statusLabel(cfg, doc.status)} />
         {late > 0 ? <StatusBadge status="OVERDUE" label={`${late} days overdue`} /> : null}
         {doc.sentAt && cfg.posts ? <StatusBadge status="SENT" label={`Emailed ${f.date(doc.sentAt)}`} /> : null}
-        {doc.fbrInvoiceNumber ? <StatusBadge status="ACCEPTED" label={`FBR ${doc.fbrInvoiceNumber}`} /> : doc.fbrStatus && doc.fbrStatus !== "ACCEPTED" ? <StatusBadge status={doc.fbrStatus} label={doc.fbrStatus === "REJECTED" ? "Refused by FBR" : "Not yet with FBR"} /> : null}
         {doc.status === "VOID" || doc.status === "CANCELLED" ? <span className="text-muted-foreground text-sm">{doc.voidReason}</span> : null}
       </div>
 
@@ -176,8 +174,6 @@ export async function DocumentDetailPage({
           )}
         </Panel>
       </div>
-
-      {cfg.direction === "SALES" ? <DocumentFbrPanel ctx={ctx} doc={doc} defaultScenario={org.fbrDefaultScenarioId} /> : null}
 
       <Panel title={cfg.priced ? "Items" : "Goods"} bodyClassName="p-0">
         <div className="relative overflow-x-auto">

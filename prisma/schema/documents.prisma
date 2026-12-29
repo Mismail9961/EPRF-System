@@ -90,24 +90,6 @@ model Document {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
-  // --- FBR Digital Invoicing (D43). Null status: never sent to FBR. ---
-  fbrStatus        FbrStatus?
-  fbrEnvironment   FbrEnvironment?
-  fbrInvoiceNumber String?
-  fbrSubmittedAt   DateTime?
-  fbrScenarioId    String?
-  /// The exact JSON text posted (or to be posted), kept to recreate it for six years.
-  fbrRequest       String?   @db.Text
-  fbrResponse      Json?
-  /// [{ item, code, message }] from FBR or from Ledgerly's own checks.
-  fbrErrors        Json?
-  fbrAttempts      Int       @default(0)
-  fbrQueuedAt      DateTime?
-  fbrNextAttemptAt DateTime?
-  /// A claim on the row while one submission is in flight, so two can never run at once.
-  fbrLockedUntil   DateTime?
-  fbrAlertedAt     DateTime?
-
   organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   party        Party         @relation(fields: [partyId], references: [id], onDelete: Restrict)
   warehouse    Warehouse?    @relation(fields: [warehouseId], references: [id], onDelete: SetNull)
@@ -120,7 +102,6 @@ model Document {
   linksFrom   DocumentLink[]      @relation("LinkFromDocument")
   linksTo     DocumentLink[]      @relation("LinkToDocument")
   allocations PaymentAllocation[]
-  fbrApiLogs  FbrApiLog[]
   advancesGiven    AdvanceAdjustment[] @relation("AdvanceSource")
   advancesApplied  AdvanceAdjustment[] @relation("AdvanceTarget")
 
@@ -130,8 +111,6 @@ model Document {
   @@index([organizationId, date])
   @@index([organizationId, type, dueDate])
   @@index([organizationId, jobId])
-  @@unique([organizationId, fbrInvoiceNumber])
-  @@index([fbrStatus, fbrNextAttemptAt])
   @@map("document")
 }
 

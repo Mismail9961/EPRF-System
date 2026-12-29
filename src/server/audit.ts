@@ -18,7 +18,7 @@ export interface AuditInput {
 }
 
 /** Strip values that must never reach the audit trail. */
-const REDACTED = new Set(["password", "token", "secret", "accessToken", "refreshToken", "fbrSandboxToken", "fbrProductionToken"]);
+const REDACTED = new Set(["password", "token", "secret", "accessToken", "refreshToken"]);
 
 function sanitise(value: unknown): Prisma.InputJsonValue | undefined {
   if (value === null || value === undefined) return undefined;

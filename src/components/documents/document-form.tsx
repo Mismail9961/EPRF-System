@@ -1,7 +1,6 @@
 "use client";
 
 import { useFormContext, useWatch } from "react-hook-form";
-import { toast } from "sonner";
 
 import { ComboboxField, DateField, SelectField, TextField, TextareaField } from "@/components/forms/fields";
 import { FormSection, FormShell } from "@/components/forms/form-shell";
@@ -75,7 +74,7 @@ export function DocumentForm({
 }: {
   defaults: DocumentInput;
   options: DocumentFormOptions;
-  action: (input: DocumentInput) => Promise<ActionResult<{ id: string; number: string; notice?: string }>>;
+  action: (input: DocumentInput) => Promise<ActionResult<{ id: string; number: string }>>;
   canApprove: boolean;
 }) {
   const cfg = configFor(defaults.type);
@@ -86,10 +85,6 @@ export function DocumentForm({
     action,
     successMessage: `${cfg.one} saved.`,
     redirectTo: (data) => `${base}/${data.id}`,
-    // FBR's answer on "Save and approve" (D43): accepted, issued offline, or kept as a draft and why.
-    onSuccess: (data) => {
-      if (data.notice) toast.info(data.notice, { duration: 12_000 });
-    },
   });
   const submit = (approve: boolean) => {
     form.setValue("approve", approve);

@@ -9,7 +9,6 @@ import { PageHeader, PageShell } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { isAppError } from "@/lib/errors";
-import { FBR_DEFAULT_SALE_TYPE } from "@/lib/fbr/constants";
 import { formatters } from "@/lib/format";
 import { D } from "@/lib/money";
 import { can } from "@/lib/permissions";
@@ -17,7 +16,6 @@ import { sourceHref } from "@/lib/source-links";
 import { cn } from "@/lib/utils";
 import { ITEM_TYPE_LABELS } from "@/lib/validations/items";
 import { deactivateItems, reactivateItems } from "@/server/actions/items";
-import { hsCodeDescription } from "@/server/services/fbr/reference";
 import { getItem, itemMovements } from "@/server/services/items";
 import { requirePagePermission } from "@/server/tenant";
 
@@ -36,7 +34,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
     throw e;
   });
   const isStock = item.type === "INVENTORY";
-  const [moves, hsDescription] = await Promise.all([isStock ? itemMovements(ctx, id) : [], item.hsCode ? hsCodeDescription(ctx, item.hsCode) : null]);
+  const moves = isStock ? await itemMovements(ctx, id) : [];
   const f = formatters(ctx);
   const canEdit = can(ctx.permissions, "items", "edit");
   const unit = item.unit?.symbol ?? "";
@@ -84,15 +82,6 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
               { label: "Income account", value: acct(item.incomeAccount, "Sales Revenue (default)") },
               { label: "Cost account", value: acct(item.expenseAccount, "Cost of Goods Sold (default)") },
               ...(isStock ? [{ label: "Inventory account", value: acct(item.inventoryAccount, "Inventory Asset (default)") }, { label: "Reorder level", value: f.qty(item.reorderLevel) }] : []),
-              ...(ctx.fbrEnabled || item.hsCode
-                ? [
-                    { label: "HS code", value: item.hsCode ? `${item.hsCode}${hsDescription ? ` — ${hsDescription}` : ""}` : "Not set" },
-                    { label: "FBR unit", value: item.fbrUom ?? "Not set" },
-                    { label: "FBR sale type", value: item.fbrSaleType ?? FBR_DEFAULT_SALE_TYPE },
-                    ...(item.sroScheduleNo ? [{ label: "SRO / schedule", value: [item.sroScheduleNo, item.sroItemSerialNo].filter(Boolean).join(", item ") }] : []),
-                    ...(item.fbrRetailPrice ? [{ label: "Printed retail price", value: f.amount(item.fbrRetailPrice) }] : []),
-                  ]
-                : []),
               { label: "Description", value: item.description ?? "—", className: "sm:col-span-2" },
             ]}
           />

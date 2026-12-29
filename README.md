@@ -50,36 +50,3 @@ npm run build && npm run e2e
 Vercel with a Neon database. Set the variables in `.env.example` on the project, and run
 `npm run db:deploy` against the production database before a release that adds a migration:
 the build does not run migrations.
-
-## FBR Digital Invoicing
-
-Ledgerly reports sale invoices, arrears invoices and credit notes to FBR in real time
-through PRAL's Digital Invoicing API (v1.12), with each business's own token and PRAL as
-its licensed integrator (PLAN.md D43). Each business sets it up in
-**Settings → FBR Digital Invoicing**, which walks through the IRIS steps.
-
-What the server needs:
-
-| Variable | What it is |
-|---|---|
-| `FBR_TOKEN_KEY` | 32 random bytes in base64 (`openssl rand -base64 32`). Encrypts every company's FBR tokens. Without it tokens cannot be saved; changing it means every company re-enters its tokens. |
-| `FBR_OUTBOUND_IPS`, `FBR_HOSTING_COMPANY`, `FBR_HOSTING_COUNTRY` | The 1–3 fixed IPs FBR calls leave from, shown to each business to whitelist in IRIS. |
-| `FBR_RELAY_URL`, `FBR_RELAY_SECRET` | Optional. Send FBR calls through `relay/fbr-relay.mjs` instead of directly. |
-| `CRON_SECRET` | Vercel Cron sends it to `/api/cron/fbr`. |
-
-**Static IPs.** PRAL only answers whitelisted IPs, and Vercel functions call out from
-changing addresses. Either turn on Vercel Static IPs (Pro/Enterprise) and list them in
-`FBR_OUTBOUND_IPS`, or run the relay on a VPS with a fixed IP:
-
-```bash
-FBR_RELAY_SECRET=<same as the app> PORT=8787 node relay/fbr-relay.mjs
-```
-
-Put it behind HTTPS, then set `FBR_RELAY_URL` to its address and `FBR_OUTBOUND_IPS` to the
-VPS's IP. The relay only forwards to `gw.fbr.gov.pk` and checks an HMAC signature on every request.
-
-**The queue.** An invoice FBR cannot be reached for is issued offline and retried
-(1 s, 5 s, then 30 s, 2 min, 10 min). Retries run after every sales approval, from the
-document's **Send now** button, from **Send waiting** in settings, and from the cron.
-`vercel.json` runs the cron once a day, which every Vercel plan allows; on Pro, set its
-schedule to every 10 minutes (`*/10 * * * *`) so offline invoices reach FBR well inside 24 hours.

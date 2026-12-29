@@ -11,8 +11,6 @@ import { recordMovement, reverseMovements } from "@/server/services/inventory";
 import { postJournal, reverseJournal, systemAccountIds } from "@/server/services/ledger";
 import { type TenantContext, scope } from "@/server/tenant";
 
-import { withinEditWindow } from "@/lib/fbr/rules";
-
 import { LIVE, recomputeSource, refreshSettlement, sourcesOf } from "./links";
 import { postPurchase } from "./post-purchase";
 import { remaining } from "./lines";
@@ -143,20 +141,6 @@ export async function approveInTx(tx: Tx, ctx: TenantContext, id: string) {
 
 export const approveDocument = (ctx: TenantContext, id: string) => db.$transaction((tx) => approveInTx(tx, ctx, id));
 
-/**
- * FBR's 72-hour rule (D43): an invoice FBR accepted can be cancelled only
- * through FBR, within 72 hours; after that a credit note corrects it. One
- * being sent right now cannot be voided until the answer is in.
- */
-function fbrVoidCheck(doc: { number: string; fbrStatus: string | null; fbrInvoiceNumber: string | null; fbrSubmittedAt: Date | null; fbrLockedUntil: Date | null }, now: Date): string {
-  if (doc.fbrLockedUntil && doc.fbrLockedUntil > now) throw new ConflictError(`${doc.number} is being sent to FBR right now. Try again in a minute.`);
-  if (doc.fbrStatus !== "ACCEPTED" || !doc.fbrInvoiceNumber) return "";
-  if (!withinEditWindow(doc.fbrSubmittedAt, now)) {
-    throw new ConflictError(`FBR accepted ${doc.number} as ${doc.fbrInvoiceNumber} more than 72 hours ago, so it can no longer be cancelled. Issue a credit note against it instead, or file an amend/cancel request in IRIS for the Commissioner's approval.`);
-  }
-  return ` (FBR invoice ${doc.fbrInvoiceNumber}: cancel it in the FBR Digital Invoicing portal as well)`;
-}
-
 async function assertNothingOnward(tx: Tx, ctx: TenantContext, id: string, number: string) {
   const onward = await tx.documentLink.findMany({
     where: { organizationId: ctx.organizationId, fromDocumentId: id, toDocument: { status: { in: [...LIVE, "DRAFT"] } } },
@@ -178,13 +162,12 @@ export async function voidDocument(ctx: TenantContext, id: string, reason: strin
     if (doc._count.allocations > 0) throw new ConflictError(`Payments are applied to ${doc.number}. Void those payments first.`);
     if (doc._count.advancesGiven + doc._count.advancesApplied > 0) throw new ConflictError(`Credits or advances are applied to ${doc.number}. Remove those applications first.`);
     await assertNothingOnward(tx, ctx, id, doc.number);
-    const fbr = fbrVoidCheck(doc, new Date());
 
     if (doc.journalEntryId) await reverseJournal(tx, ctx, doc.journalEntryId, { memo: `Void ${doc.number}: ${reason}` });
     if (cfg.stock) await reverseMovements(tx, ctx, doc.type, doc.id, doc.date);
-    await tx.document.update({ where: { id }, data: { status: "VOID", voidedAt: new Date(), voidReason: reason, fbrNextAttemptAt: null } });
+    await tx.document.update({ where: { id }, data: { status: "VOID", voidedAt: new Date(), voidReason: reason } });
     for (const s of await sourcesOf(tx, ctx, id)) await recomputeSource(tx, ctx, s);
-    await recordAudit(ctx, { action: "VOID", entity: "Document", entityId: id, summary: `Voided ${cfg.one.toLowerCase()} ${doc.number}: ${reason}${fbr}` }, tx);
+    await recordAudit(ctx, { action: "VOID", entity: "Document", entityId: id, summary: `Voided ${cfg.one.toLowerCase()} ${doc.number}: ${reason}` }, tx);
     return { id };
   });
 }

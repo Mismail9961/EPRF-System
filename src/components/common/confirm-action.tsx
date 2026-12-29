@@ -51,7 +51,7 @@ export function ConfirmAction<I extends object, R>({
   action: (input: I) => Promise<ActionResult<R>>;
   /** Everything except `reason`, which the dialog collects when requireReason is set. */
   input: Omit<I, "reason">;
-  successMessage?: string | ((data: R) => string);
+  successMessage?: string;
   redirectTo?: string;
   /** Show a reason box (void reasons go into the audit log). */
   requireReason?: boolean;
@@ -77,7 +77,7 @@ export function ConfirmAction<I extends object, R>({
       }
       setOpen(false);
       setReason("");
-      if (successMessage) toast.success(typeof successMessage === "function" ? successMessage(result.data) : successMessage);
+      if (successMessage) toast.success(successMessage);
       if (redirectTo) router.push(redirectTo);
       router.refresh();
     });

@@ -50,7 +50,6 @@ async function main() {
     userId: user.id, userName: user.name, userEmail: email, emailVerified: true, memberId: member.id,
     organizationId: org.id, organizationName: org.name, organizationSlug: org.slug, baseCurrency: org.baseCurrency,
     timezone: org.timezone, dateFormat: org.dateFormat, decimalPlaces: org.decimalPlaces, role: "owner" as const, permissions: resolvePermissions("owner"),
-    fbrEnabled: false, fbrEnvironment: "SANDBOX" as const,
   };
 
   const today = todayIn(org.timezone);
