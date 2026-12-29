@@ -13,7 +13,8 @@ import type { ActionResult } from "@/lib/errors";
 import { sendDocumentSchema } from "@/lib/validations/documents";
 
 export interface DocumentActionHandlers {
-  approve: (input: { id: string }) => Promise<ActionResult<{ id: string }>>;
+  /** `fbr`: what FBR made of it, when the company reports invoices to FBR (D43). */
+  approve: (input: { id: string }) => Promise<ActionResult<{ id: string; fbr?: string | null }>>;
   voidDoc: (input: { id: string; reason: string }) => Promise<ActionResult<{ id: string }>>;
   cancel: (input: { id: string; reason: string }) => Promise<ActionResult<{ id: string }>>;
   deleteDraft: (input: { id: string }) => Promise<ActionResult<{ id: string; type: string }>>;
@@ -141,7 +142,7 @@ export function DocumentActions({
           confirmLabel={approveLabel}
           action={handlers.approve}
           input={{ id: doc.id }}
-          successMessage={`${doc.number} ${cfg.posts ? "approved" : "updated"}.`}
+          successMessage={(data) => data.fbr ? `${doc.number} approved. ${data.fbr}` : `${doc.number} ${cfg.posts ? "approved" : "updated"}.`}
         />
       ) : null}
     </div>
