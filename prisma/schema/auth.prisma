@@ -119,6 +119,21 @@ model Organization {
   defaultPurchaseTerms String?
   onboardingState     Json     @default("{}")
 
+  // --- FBR Digital Invoicing (PLAN.md D43). Tokens are AES-GCM ciphertext. ---
+  fbrEnabled              Boolean        @default(false)
+  fbrEnvironment          FbrEnvironment @default(SANDBOX)
+  fbrSandboxToken         String?
+  fbrSandboxTokenSetAt    DateTime?
+  fbrProductionToken      String?
+  fbrProductionTokenSetAt DateTime?
+  fbrProvince             String?
+  fbrBusinessNature       String?
+  fbrSector               String?
+  fbrSoftwareRegNo        String?
+  fbrDefaultScenarioId    String?
+  fbrLogoUrl              String?
+  fbrReferenceSyncedAt    DateTime?
+
   members             Member[]
   invitations         Invitation[]
   ledgerAccounts      LedgerAccount[]
@@ -135,6 +150,8 @@ model Organization {
   taxGroups           TaxGroup[]
   taxFilingPeriods    TaxFilingPeriod[]
   documents           Document[]
+  fbrApiLogs          FbrApiLog[]
+  fbrReferences       FbrReference[]
   documentLines       DocumentLine[]
   documentLinks       DocumentLink[]
   advanceAdjustments  AdvanceAdjustment[]

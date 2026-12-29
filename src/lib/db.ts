@@ -17,7 +17,10 @@ import { PrismaClient } from "@/generated/prisma/client";
  */
 const connectionString = process.env.DATABASE_URL;
 
-if (!connectionString) {
+// `next build` loads this module while it collects page data but never queries,
+// so a build (a Vercel preview, say) need not have a database. The app itself
+// still refuses to start without one.
+if (!connectionString && process.env.NEXT_PHASE !== "phase-production-build") {
   throw new Error(
     "DATABASE_URL is not set. Run `neon env pull` (writes .env.local) or copy .env.example.",
   );
