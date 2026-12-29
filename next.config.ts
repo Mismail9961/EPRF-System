@@ -3,6 +3,11 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   serverExternalPackages: ["@prisma/client", "exceljs", "@react-pdf/renderer"],
+  // pdfkit loads its built-in fonts (Helvetica…) by a path the file tracer
+  // cannot see, so on Vercel every PDF failed with "Cannot find module
+  // './standard-fonts/Helvetica.cjs'". Ship them with every function: PDFs are
+  // made by API routes and by actions that email them.
+  outputFileTracingIncludes: { "/**": ["./node_modules/pdfkit/js/standard-fonts/**"] },
   experimental: {
     // Going back to a page seen in the last 30 seconds is instant. Every change
     // made in this browser calls router.refresh(), which empties this cache.
