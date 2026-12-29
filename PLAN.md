@@ -607,3 +607,12 @@ Where the spec was silent, Ledgerly follows QuickBooks / Zoho Books / Xero conve
   at 1 × 1 inch encoding it, and the DI logo the business uploads (until then, the words
   "FBR Digital Invoicing System"; Ledgerly does not ship FBR's logo). Every PRAL call is in
   `FbrApiLog` with a SHA-256 of the body, never the body or token.
+- **D44 — Production deploys migrate the database first.** `npm run build` runs
+  `scripts/migrate-on-deploy.mjs` between `prisma generate` and `next build`: on a Vercel
+  production build (`VERCEL_ENV=production`) it runs `prisma migrate deploy` over Neon's direct
+  endpoint (`DATABASE_URL_UNPOOLED`, or `DATABASE_URL` without `-pooler`). A failed migration fails
+  the build, so Vercel keeps the previous deployment live; code can never go live ahead of its
+  schema, as happened twice with the FBR columns. Preview and local builds skip it, so a preview
+  never changes a database another deployment uses. `src/lib/db.ts` does not require
+  `DATABASE_URL` while Next.js builds (it never queries then); the running app still does.
+

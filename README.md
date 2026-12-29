@@ -47,9 +47,12 @@ npm run build && npm run e2e
 
 ## Deploy
 
-Vercel with a Neon database. Set the variables in `.env.example` on the project, and run
-`npm run db:deploy` against the production database before a release that adds a migration:
-the build does not run migrations.
+Production builds on Vercel apply pending Prisma migrations before building (PLAN.md D44);
+if a migration fails, the build fails and the current deployment stays live. Preview builds
+never migrate.
+
+Vercel with a Neon database. Set the variables in `.env.example` on the project, for
+Production and Preview. Give Preview its own Neon branch so previews never touch live data.
 
 ## FBR Digital Invoicing
 

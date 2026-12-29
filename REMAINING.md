@@ -7,8 +7,7 @@ Phases 1–10 are built. Decisions are in `PLAN.md` (D36–D41 cover phases 7–
       `payslip_line_role` migration adds `role`, `ledgerAccountId` and `loanId` to
       `PayslipLine`. It has only been applied to throwaway local databases.
 
-- [ ] Run the `fbr_digital_invoicing` migration (`npm run db:deploy`). It only adds
-      nullable columns, two tables and four enums.
+- [x] Migrations now run on every Vercel production build (D44); no manual `db:deploy`.
 - [ ] Set `FBR_TOKEN_KEY`, `CRON_SECRET` and the static-IP variables (README → FBR Digital
       Invoicing) before any company turns FBR on.
 
