@@ -38,6 +38,54 @@ export interface TenantContext {
   decimalPlaces: number;
   role: Role;
   permissions: ReadonlySet<string>;
+  /** FBR Digital Invoicing is switched on, and against which environment (D43). */
+  fbrEnabled: boolean;
+  fbrEnvironment: "SANDBOX" | "PRODUCTION";
+}
+
+const MEMBER_INCLUDE = {
+  organization: {
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+      baseCurrency: true,
+      timezone: true,
+      dateFormat: true,
+      decimalPlaces: true,
+      fbrEnabled: true,
+      fbrEnvironment: true,
+    },
+  },
+  permissions: { select: { module: true, action: true, allowed: true } },
+} as const;
+
+type MemberRow = NonNullable<Awaited<ReturnType<typeof findMember>>>;
+
+function findMember(where: { userId: string; organizationId?: string }) {
+  return db.member.findFirst({ where, orderBy: { createdAt: "asc" }, include: { ...MEMBER_INCLUDE, user: { select: { id: true, name: true, email: true, emailVerified: true } } } });
+}
+
+function toContext(member: MemberRow): TenantContext {
+  const role = parseRole(member.role);
+  return {
+    userId: member.user.id,
+    userName: member.user.name,
+    userEmail: member.user.email,
+    emailVerified: member.user.emailVerified,
+    memberId: member.id,
+    organizationId: member.organization.id,
+    organizationName: member.organization.name,
+    organizationSlug: member.organization.slug,
+    baseCurrency: member.organization.baseCurrency,
+    timezone: member.organization.timezone,
+    dateFormat: member.organization.dateFormat,
+    decimalPlaces: member.organization.decimalPlaces,
+    role,
+    permissions: resolvePermissions(role, member.permissions),
+    fbrEnabled: member.organization.fbrEnabled,
+    fbrEnvironment: member.organization.fbrEnvironment,
+  };
 }
 
 /** The session, looked up once per request however many callers ask. */
@@ -52,48 +100,21 @@ export const getTenant = cache(async (): Promise<TenantContext | null> => {
 
   // Fall back to the user's first membership so a fresh session still lands
   // somewhere sensible; the org switcher sets the active org properly.
-  const member = await db.member.findFirst({
-    where: activeOrganizationId
-      ? { userId: session.user.id, organizationId: activeOrganizationId }
-      : { userId: session.user.id },
-    orderBy: { createdAt: "asc" },
-    include: {
-      organization: {
-        select: {
-          id: true,
-          name: true,
-          slug: true,
-          baseCurrency: true,
-          timezone: true,
-          dateFormat: true,
-          decimalPlaces: true,
-        },
-      },
-      permissions: { select: { module: true, action: true, allowed: true } },
-    },
-  });
-
-  if (!member) return null;
-
-  const role = parseRole(member.role);
-
-  return {
-    userId: session.user.id,
-    userName: session.user.name,
-    userEmail: session.user.email,
-    emailVerified: session.user.emailVerified,
-    memberId: member.id,
-    organizationId: member.organization.id,
-    organizationName: member.organization.name,
-    organizationSlug: member.organization.slug,
-    baseCurrency: member.organization.baseCurrency,
-    timezone: member.organization.timezone,
-    dateFormat: member.organization.dateFormat,
-    decimalPlaces: member.organization.decimalPlaces,
-    role,
-    permissions: resolvePermissions(role, member.permissions),
-  };
+  const member = await findMember(
+    activeOrganizationId ? { userId: session.user.id, organizationId: activeOrganizationId } : { userId: session.user.id },
+  );
+  return member ? toContext(member) : null;
 });
+
+/**
+ * For work that runs with no request (the FBR retry queue, cron): acts as a
+ * named member of the company, with that member's own permissions. Null when
+ * the user is no longer a member.
+ */
+export async function tenantContextFor(organizationId: string, userId: string): Promise<TenantContext | null> {
+  const member = await findMember({ userId, organizationId });
+  return member ? toContext(member) : null;
+}
 
 /** For Server Components: redirects instead of throwing. */
 export async function requireTenantPage(): Promise<TenantContext> {

@@ -47,6 +47,7 @@ prisma/
     payroll.prisma            # Employee, SalaryComponent, PayrollPeriod, PayrollRun, Payslip, Attendance, ...
     jobs.prisma               # Job
     system.prisma             # NumberSeries, ExchangeRate, AuditLog, Attachment, Notification
+    fbr.prisma                # FbrApiLog, FbrReference (FBR Digital Invoicing, D43)
   migrations/
   seed.ts
 src/
@@ -579,3 +580,30 @@ Where the spec was silent, Ledgerly follows QuickBooks / Zoho Books / Xero conve
 - **D42 — The Job Center is removed.** Its pages, pickers, report, search, export and
   permission are gone and nothing sets `jobId` any more. The `job` table and the `jobId`
   columns stay in the schema, unused, so no migration was needed and nothing was dropped.
+- **D43 — FBR Digital Invoicing through PRAL as licensed integrator.** Each business
+  picks "PRAL as licensed integrator" in IRIS, whitelists Ledgerly's outbound IPs and
+  pastes its sandbox, then production, token into Settings → FBR Digital Invoicing; Ledgerly
+  is not a licensed integrator itself. Tokens are AES-256-GCM ciphertext under
+  `FBR_TOKEN_KEY` (outside the database), decrypted only in `src/server/fbr` at the moment
+  of a call, never sent to the browser, logged, audited or exported; only Owner/Admin
+  (settings → edit) can change them. Reported types: Invoice and Arrears Invoice as "Sale
+  Invoice", Refund Invoice (credit note) as "Debit Note" carrying the original FBR number in
+  `invoiceRefNo`; advance invoices are not a supply and are not reported. Approval runs
+  local checks, then `validateinvoicedata`, outside any transaction: if FBR says invalid the
+  document stays a draft with FBR's reasons on it; if FBR cannot be reached it is approved
+  as issued offline. Then the journal posts exactly as before (FBR changes no posting rule)
+  and `postinvoicedata` sends the exact JSON text stored on the document (`fbrRequest`,
+  kept to recreate what was sent). Each post first claims the row (`fbrLockedUntil`), and a
+  document with an FBR number is never sent again; FBR's number is unique per company.
+  Only timeouts, 5xx and unreadable answers are retried (1 s, 5 s inline; 30 s, 2 min,
+  10 min from the queue); an invalid answer is final until someone sends it again. Admins
+  are notified of a refusal and of anything waiting over an hour. Amounts reach the JSON as
+  bare numbers written from decimal strings, never through a JS number. A void of an
+  accepted invoice is allowed within 72 hours of acceptance (it must also be cancelled in
+  FBR's portal) and refused after, pointing to a credit note or an IRIS amend request.
+  Reference lists are fetched per company with its own token into `FbrReference` (nightly
+  by cron), so tenant scoping holds; before that the forms fall back to FBR's published
+  province list and free text. The printed invoice carries FBR's number, a version-2 QR code
+  at 1 × 1 inch encoding it, and the DI logo the business uploads (until then, the words
+  "FBR Digital Invoicing System"; Ledgerly does not ship FBR's logo). Every PRAL call is in
+  `FbrApiLog` with a SHA-256 of the body, never the body or token.

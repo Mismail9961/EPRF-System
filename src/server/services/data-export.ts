@@ -33,7 +33,8 @@ export async function buildFullExport(ctx: TenantContext): Promise<Buffer> {
     ["Parties", () => db.party.findMany({ ...w, orderBy: { code: "asc" } })],
     ["Items", () => db.item.findMany({ ...w, orderBy: { sku: "asc" } })],
     ["Tax Rates", () => db.taxRate.findMany(w)],
-    ["Documents", () => db.document.findMany({ ...w, orderBy: { date: "asc" } })],
+    // The FBR request/response can outgrow an Excel cell; they are on the document page and in the API log.
+    ["Documents", () => db.document.findMany({ ...w, orderBy: { date: "asc" }, omit: { fbrRequest: true, fbrResponse: true } })],
     ["Document Lines", () => db.documentLine.findMany(w)],
     ["Payments", () => db.payment.findMany({ ...w, orderBy: { date: "asc" } })],
     ["Payment Allocations", () => db.paymentAllocation.findMany(w)],
