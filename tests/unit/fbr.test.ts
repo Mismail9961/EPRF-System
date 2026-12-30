@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { FBR_ENDPOINTS, FBR_RETRY_DELAYS_MS } from "@/lib/fbr/constants";
 import { type FbrInvoiceInput, buildFbrInvoice, fbrRateLabel, normaliseNtnCnic, serializeFbrPayload } from "@/lib/fbr/payload";
 import { parseFbrResponse, retryDelayMs } from "@/lib/fbr/response";
-import { editWindowEndsAt, formatRemaining, offlineDeadline, parseReferenceList, withinEditWindow } from "@/lib/fbr/rules";
+import { editWindowEndsAt, formatRemaining, offlineDeadline, parseReferenceList, scenarioSent, withinEditWindow } from "@/lib/fbr/rules";
 import { type FbrDeps, fbrHttp, sendInvoice, signRelayRequest } from "@/server/fbr/client";
 import { decryptToken, encryptToken } from "@/server/fbr/crypto";
 
@@ -189,6 +189,20 @@ describe("FBR time rules", () => {
     expect(formatRemaining(61 * 60_000)).toBe("1 hour 1 minute");
     expect(formatRemaining(20_000)).toBe("1 minute");
     expect(formatRemaining(0)).toBe("none");
+  });
+});
+
+describe("FBR sandbox scenario sent", () => {
+  it("reads the scenario from the request FBR was sent, so a company default counts as passed", () => {
+    const built = buildFbrInvoice({ ...base(), scenarioId: "SN002" });
+    expect(built.ok).toBe(true);
+    if (built.ok) expect(scenarioSent(serializeFbrPayload(built.payload))).toBe("SN002");
+  });
+  it("has no scenario for a production request, nothing, or unreadable text", () => {
+    expect(scenarioSent(JSON.stringify({ invoiceType: "Sale Invoice" }))).toBeNull();
+    expect(scenarioSent(null)).toBeNull();
+    expect(scenarioSent("not json")).toBeNull();
+    expect(scenarioSent(JSON.stringify({ scenarioId: "X1" }))).toBeNull();
   });
 });
 

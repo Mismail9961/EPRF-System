@@ -9,6 +9,22 @@ export function withinEditWindow(acceptedAt: Date | null, now: Date): boolean {
   return acceptedAt !== null && now.getTime() < editWindowEndsAt(acceptedAt).getTime();
 }
 
+/**
+ * The sandbox scenario an invoice was actually sent to FBR under, read from
+ * the exact request text stored on the document. An invoice left on the
+ * company's default scenario has no scenario of its own, so this is the only
+ * record of which one it passed.
+ */
+export function scenarioSent(request: string | null | undefined): string | null {
+  if (!request) return null;
+  try {
+    const id = (JSON.parse(request) as { scenarioId?: unknown }).scenarioId;
+    return typeof id === "string" && /^SN\d{3}$/.test(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
 /** An invoice issued offline must reach FBR within 24 hours (guide §6.2). */
 export function offlineDeadline(queuedAt: Date): Date {
   return new Date(queuedAt.getTime() + FBR_OFFLINE_WINDOW_MS);
