@@ -4,6 +4,7 @@ import type { DocumentStatus, DocumentType, Prisma } from "@/generated/prisma/cl
 import { db } from "@/lib/db";
 import { type DocTypeConfig, configFor, isMeasure } from "@/lib/documents/config";
 import { NotFoundError } from "@/lib/errors";
+import { FBR_PROVINCES } from "@/lib/fbr/constants";
 import { type ListParams, dateRange, paginate } from "@/lib/list-params";
 import { D } from "@/lib/money";
 import { type TenantContext, scope } from "@/server/tenant";
@@ -101,7 +102,8 @@ export async function documentActivity(ctx: TenantContext, id: string) {
 }
 
 export async function documentFormOptions(ctx: TenantContext, cfg: DocTypeConfig) {
-  const [parties, items, taxRates, units, warehouses, org, accounts] = await Promise.all([
+  const fbrLists = cfg.direction === "SALES" && cfg.priced;
+  const [parties, items, taxRates, units, warehouses, org, accounts, fbrRefs] = await Promise.all([
     db.party.findMany({
       where: { ...scope(ctx), isActive: true, type: { in: cfg.direction === "SALES" ? ["CUSTOMER", "BOTH"] : ["SUPPLIER", "BOTH"] } },
       orderBy: { name: "asc" },
@@ -119,7 +121,11 @@ export async function documentFormOptions(ctx: TenantContext, cfg: DocTypeConfig
     cfg.priced && !cfg.itemsOnly
       ? db.ledgerAccount.findMany({ where: { ...scope(ctx), isActive: true, type: { in: lineAccountTypes(cfg) } }, orderBy: { code: "asc" }, select: { id: true, code: true, name: true } })
       : Promise.resolve([]),
+    fbrLists
+      ? db.fbrReference.findMany({ where: { ...scope(ctx), kind: { in: ["PROVINCE", "UOM", "SALE_TYPE"] } }, orderBy: { description: "asc" }, select: { kind: true, description: true } })
+      : Promise.resolve([]),
   ]);
+  const refs = (kind: string) => fbrRefs.filter((r) => r.kind === kind).map((r) => r.description);
   return {
     parties: parties.map((p) => ({ id: p.id, name: p.name, code: p.code, email: p.email, currency: p.currency, termDays: p.paymentTerm?.days ?? null })),
     items: items.map((i) => ({
@@ -137,6 +143,14 @@ export async function documentFormOptions(ctx: TenantContext, cfg: DocTypeConfig
     warehouses,
     accounts: accounts.map((a) => ({ id: a.id, label: `${a.code} · ${a.name}` })),
     defaultTerms: (cfg.direction === "SALES" ? org?.defaultSalesTerms : org?.defaultPurchaseTerms) ?? "",
+    /** Sales: customers can be typed in; with FBR on, lines without an item take FBR details (D43). */
+    typedParty: fbrLists,
+    fbr: {
+      enabled: fbrLists && ctx.fbrEnabled,
+      provinces: refs("PROVINCE").length > 0 ? refs("PROVINCE") : [...FBR_PROVINCES],
+      uoms: refs("UOM"),
+      saleTypes: refs("SALE_TYPE"),
+    },
   };
 }
 
@@ -185,6 +199,9 @@ export async function conversionSource(ctx: TenantContext, target: DocTypeConfig
               discountType: priceFrom?.discountType ?? ("PERCENT" as const),
               discountValue: priceFrom && !D(priceFrom.discountValue).isZero() ? D(priceFrom.discountValue).toString() : "",
               taxRateId: (priceFrom ? priceFrom.taxRateId : itemTax) ?? "",
+              hsCode: l.hsCode ?? "",
+              fbrUom: l.fbrUom ?? "",
+              fbrSaleType: l.fbrSaleType ?? "",
             };
           })
           .filter((l) => D(l.quantity).greaterThan(0));

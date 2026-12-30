@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
 import { trailingMonths } from "@/lib/dashboard";
 import { D, toDbString } from "@/lib/money";
-import { type DocumentLineInput, EMPTY_LINE } from "@/lib/validations/documents";
+import { type DocumentLineInput, EMPTY_LINE, EMPTY_TYPED_PARTY } from "@/lib/validations/documents";
 import { toIsoDate } from "@/lib/validations/common";
 import { createPayment } from "@/server/services/bank/payments";
 import { createTransfer } from "@/server/services/bank/transfers";
@@ -45,7 +45,7 @@ export async function trade(ctx: TenantContext, m: Masters, today: Date, log: (s
   const line = (item: number, qty: number, rate: number, extra: Partial<DocumentLineInput> = {}): DocumentLineInput => ({ ...EMPTY_LINE, itemId: m.items[item]!, description: ITEMS[item]!.name, quantity: String(qty), rate: String(rate), taxRateId: m.tax, ...extra });
   const document = (type: string, partyId: string, date: string, lines: DocumentLineInput[], extra: { due?: number; approve?: boolean; fromDocumentId?: string } = {}) =>
     saveDocument(ctx, {
-      id: "", type, fromDocumentId: extra.fromDocumentId ?? "", partyId, date, dueDate: extra.due === undefined ? "" : addDays(date, extra.due), validUntil: "", periodFrom: "", periodTo: "", reference: "",
+      id: "", type, fromDocumentId: extra.fromDocumentId ?? "", partyMode: "EXISTING", partyId, typedParty: { ...EMPTY_TYPED_PARTY }, date, dueDate: extra.due === undefined ? "" : addDays(date, extra.due), validUntil: "", periodFrom: "", periodTo: "", reference: "",
       warehouseId: m.warehouse, currency: ctx.baseCurrency, exchangeRate: "1", notes: "", internalNotes: "", terms: "", lines, approve: extra.approve ?? true,
     });
   const settle = async (direction: "RECEIVE" | "PAY", id: string, date: string, share: number, withhold = false) => {

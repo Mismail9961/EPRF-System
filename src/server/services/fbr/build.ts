@@ -78,9 +78,10 @@ export async function buildForDocument(
       taxAmount: l.taxAmount,
       discountAmount: l.discountAmount,
       taxPercent: l.taxRate ? l.taxRate.rate : null,
-      hsCode: l.item?.hsCode ?? null,
-      uom: l.item?.fbrUom ?? null,
-      saleType: l.item?.fbrSaleType ?? null,
+      // A line with an item uses the item's FBR details; one without uses what was typed on it.
+      hsCode: l.item ? l.item.hsCode : l.hsCode,
+      uom: l.item ? l.item.fbrUom : l.fbrUom,
+      saleType: l.item ? l.item.fbrSaleType : l.fbrSaleType,
       sroScheduleNo: l.item?.sroScheduleNo ?? null,
       sroItemSerialNo: l.item?.sroItemSerialNo ?? null,
       retailPrice: l.item?.fbrRetailPrice ?? null,

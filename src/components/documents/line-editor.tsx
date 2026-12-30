@@ -1,11 +1,13 @@
 "use client";
 
+import { Fragment } from "react";
 import { useFieldArray, useFormContext, useWatch } from "react-hook-form";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 
 import { Combobox } from "@/components/forms/fields";
 import { Button } from "@/components/ui/button";
 import { D, amountInWords, calculateDocumentTotals, calculateLine, formatMoney } from "@/lib/money";
+import { FBR_DEFAULT_SALE_TYPE } from "@/lib/fbr/constants";
 import { cn } from "@/lib/utils";
 import { type DocumentInput, type DocumentLineInput, EMPTY_LINE } from "@/lib/validations/documents";
 
@@ -15,6 +17,10 @@ export interface LineOptions {
   units: { id: string; symbol: string }[];
   /** Accounts a line without an item can post to. Empty: no picker. */
   accounts: { id: string; label: string }[];
+  /** Sales only: whether a customer can be typed in instead of picked. */
+  typedParty: boolean;
+  /** FBR Digital Invoicing (D43): lines without an item carry FBR details when on. */
+  fbr: { enabled: boolean; provinces: string[]; uoms: string[]; saleTypes: string[] };
 }
 
 
@@ -26,6 +32,28 @@ function LineError({ index, field }: { index: number; field: keyof DocumentLineI
   const { formState } = useFormContext<DocumentInput>();
   const msg = formState.errors.lines?.[index]?.[field]?.message;
   return msg ? <p className="text-destructive mt-1 text-xs">{msg}</p> : null;
+}
+
+/** FBR details for a line typed without an item: FBR needs them on every invoice line (D43). */
+function FbrLineFields({ index }: { index: number }) {
+  const { register, formState } = useFormContext<DocumentInput>();
+  const errors = formState.errors.lines?.[index];
+  return (
+    <div className="bg-muted/30 grid gap-2 rounded-md border border-dashed p-2 sm:grid-cols-[10rem_1fr_1fr]">
+      <p className="text-muted-foreground text-xs sm:col-span-3">FBR details for this line (it has no product, so FBR needs them here)</p>
+      <div>
+        <input {...register(`lines.${index}.hsCode`)} placeholder="HS code 0101.2100" aria-label={`Line ${index + 1} HS code`} aria-invalid={!!errors?.hsCode} className={cell} />
+        <LineError index={index} field="hsCode" />
+      </div>
+      <div>
+        <input {...register(`lines.${index}.fbrUom`)} list="fbr-uoms" placeholder="FBR unit" aria-label={`Line ${index + 1} FBR unit`} aria-invalid={!!errors?.fbrUom} className={cell} />
+        <LineError index={index} field="fbrUom" />
+      </div>
+      <div>
+        <input {...register(`lines.${index}.fbrSaleType`)} list="fbr-sale-types" placeholder={FBR_DEFAULT_SALE_TYPE} aria-label={`Line ${index + 1} sale type`} title="Blank means goods at standard rate." className={cell} />
+      </div>
+    </div>
+  );
 }
 
 export function LineEditor({ options, priced, tax, itemsOnly, currency, decimals }: { options: LineOptions; priced: boolean; tax: boolean; itemsOnly: boolean; currency: string; decimals: number }) {
@@ -59,17 +87,19 @@ export function LineEditor({ options, priced, tax, itemsOnly, currency, decimals
     if (tax) setValue(`lines.${index}.taxRateId`, item.taxRateId, { shouldDirty: true });
   };
 
+  // #, item, description, qty, unit, actions, plus the priced and tax columns.
+  const columns = 6 + (priced ? 3 : 0) + (tax ? 1 : 0);
   const rootError = formState.errors.lines?.message ?? formState.errors.lines?.root?.message;
 
   return (
     <div className="space-y-4">
       <div className="relative overflow-x-auto rounded-lg border">
-        <table className="w-full min-w-[56rem] text-sm">
+        <table className="w-full min-w-[70rem] text-sm">
           <thead className="bg-muted/50 text-muted-foreground text-left text-xs">
             <tr>
               <th className="w-8 px-2 py-2 font-medium">#</th>
               <th className="w-56 px-2 py-2 font-medium">Item</th>
-              <th className="px-2 py-2 font-medium">Description</th>
+              <th className="min-w-56 px-2 py-2 font-medium">Description</th>
               <th className="w-24 px-2 py-2 text-right font-medium">Qty</th>
               <th className="w-24 px-2 py-2 font-medium">Unit</th>
               {priced ? <th className="w-28 px-2 py-2 text-right font-medium">Rate</th> : null}
@@ -84,8 +114,10 @@ export function LineEditor({ options, priced, tax, itemsOnly, currency, decimals
               const l = lines[i] ?? EMPTY_LINE;
               const amount = calculateLine({ quantity: safe(l.quantity), rate: priced ? safe(l.rate) : "0", discountType: l.discountType, discountValue: priced ? safe(l.discountValue) : "0" }).taxable;
               const errors = formState.errors.lines?.[i];
+              const fbrRow = !l.itemId && options.fbr.enabled;
               return (
-                <tr key={f.id} className="border-t align-top">
+                <Fragment key={f.id}>
+                <tr className="border-t align-top">
                   <td className="text-muted-foreground px-2 py-2 pt-4 text-xs tabular-nums">{i + 1}</td>
                   <td className="px-2 py-2">
                     <Combobox
@@ -156,11 +188,26 @@ export function LineEditor({ options, priced, tax, itemsOnly, currency, decimals
                     </div>
                   </td>
                 </tr>
+                {fbrRow ? (
+                  <tr className="align-top">
+                    <td />
+                    <td colSpan={columns - 1} className="px-2 pb-3">
+                      <FbrLineFields index={i} />
+                    </td>
+                  </tr>
+                ) : null}
+                </Fragment>
               );
             })}
           </tbody>
         </table>
       </div>
+      {options.fbr.enabled ? (
+        <>
+          <datalist id="fbr-uoms">{options.fbr.uoms.map((u) => <option key={u} value={u} />)}</datalist>
+          <datalist id="fbr-sale-types">{options.fbr.saleTypes.map((t) => <option key={t} value={t} />)}</datalist>
+        </>
+      ) : null}
       {rootError ? <p className="text-destructive text-sm">{rootError}</p> : null}
       <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
         <Button type="button" variant="outline" size="sm" onClick={() => append({ ...EMPTY_LINE, taxRateId: getValues("lines.0.taxRateId") ?? "" })}>

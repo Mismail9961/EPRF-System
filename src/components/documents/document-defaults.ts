@@ -4,7 +4,7 @@ import { CURRENCY_CODES } from "@/lib/countries";
 import { type DocTypeConfig, configFor } from "@/lib/documents/config";
 import { D } from "@/lib/money";
 import { toIsoDate } from "@/lib/validations/common";
-import { type DocumentInput, EMPTY_LINE } from "@/lib/validations/documents";
+import { type DocumentInput, EMPTY_LINE, EMPTY_TYPED_PARTY } from "@/lib/validations/documents";
 import { conversionSource, type documentFormOptions, getDocument } from "@/server/services/documents/queries";
 import type { TenantContext } from "@/server/tenant";
 
@@ -36,7 +36,9 @@ function blank(ctx: TenantContext, cfg: DocTypeConfig, raw: Raw, partyId: string
     id: "",
     type: cfg.type,
     fromDocumentId: "",
+    partyMode: "EXISTING",
     partyId: party?.id ?? "",
+    typedParty: { ...EMPTY_TYPED_PARTY },
     date,
     dueDate: cfg.dueDate && party?.termDays != null ? plusDays(date, party.termDays) : "",
     validUntil: cfg.validUntil ? plusDays(date, 15) : "",
@@ -106,6 +108,9 @@ export async function newDocumentDefaults(ctx: TenantContext, cfg: DocTypeConfig
             discountType: l.discountType,
             discountValue: str(l.discountValue),
             taxRateId: l.taxRateId ?? "",
+            hsCode: l.hsCode ?? "",
+            fbrUom: l.fbrUom ?? "",
+            fbrSaleType: l.fbrSaleType ?? "",
           })),
         } satisfies DocumentInput,
         source: null,
@@ -121,7 +126,9 @@ export function editDefaults(ctx: TenantContext, doc: Awaited<ReturnType<typeof 
     id: doc.id,
     type: doc.type,
     fromDocumentId: doc.linksTo[0]?.fromDocumentId ?? "",
+    partyMode: "EXISTING",
     partyId: doc.partyId,
+    typedParty: { ...EMPTY_TYPED_PARTY },
     date: toIsoDate(doc.date),
     dueDate: toIsoDate(doc.dueDate),
     validUntil: toIsoDate(doc.validUntil),
@@ -145,6 +152,9 @@ export function editDefaults(ctx: TenantContext, doc: Awaited<ReturnType<typeof 
       discountType: l.discountType,
       discountValue: str(l.discountValue),
       taxRateId: l.taxRateId ?? "",
+      hsCode: l.hsCode ?? "",
+      fbrUom: l.fbrUom ?? "",
+      fbrSaleType: l.fbrSaleType ?? "",
     })),
     approve: false,
   };
