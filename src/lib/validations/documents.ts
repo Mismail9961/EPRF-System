@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { isoDate, optionalIsoDate, optionalMoney, optionalText } from "./common";
+import { fbrItemFields, fbrPartyFields } from "./fbr";
 
 const DECIMAL = /^-?\d+(\.\d+)?$/;
 const clean = (v: string) => v.replace(/,/g, "").trim();
@@ -21,17 +22,38 @@ export const documentLineSchema = z.object({
   discountType: z.enum(["PERCENT", "AMOUNT"]),
   discountValue: optionalMoney("Discount"),
   taxRateId: z.string().trim(),
+  /** FBR details for a line with no item (D43); a line with an item uses the item's. */
+  hsCode: fbrItemFields.hsCode,
+  fbrUom: fbrItemFields.fbrUom,
+  fbrSaleType: fbrItemFields.fbrSaleType,
 });
 export type DocumentLineInput = z.infer<typeof documentLineSchema>;
 
-export const EMPTY_LINE: DocumentLineInput = { fromLineId: "", itemId: "", accountId: "", description: "", quantity: "1", unitId: "", rate: "", discountType: "PERCENT", discountValue: "", taxRateId: "" };
+export const EMPTY_LINE: DocumentLineInput = { fromLineId: "", itemId: "", accountId: "", description: "", quantity: "1", unitId: "", rate: "", discountType: "PERCENT", discountValue: "", taxRateId: "", hsCode: "", fbrUom: "", fbrSaleType: "" };
+
+/** A customer typed on the invoice instead of picked: saved as a customer when the invoice is saved. */
+export const typedPartySchema = z.object({
+  name: optionalText("Customer name", 160),
+  ntn: optionalText("NTN or CNIC", 40),
+  phone: optionalText("Phone", 40),
+  address: optionalText("Address", 160),
+  city: optionalText("City", 80),
+  ...fbrPartyFields,
+});
+export type TypedPartyInput = z.infer<typeof typedPartySchema>;
+export const EMPTY_TYPED_PARTY: TypedPartyInput = { name: "", ntn: "", phone: "", address: "", city: "", fbrProvince: "", fbrRegistrationType: "" };
+
+export const PARTY_MODES = ["EXISTING", "TYPED"] as const;
 
 export const documentSchema = z
   .object({
     id: z.string().trim(),
     type: z.string().min(1),
     fromDocumentId: z.string().trim(),
-    partyId: z.string().trim().min(1, "Choose who this document is for."),
+    /** Pick an existing customer, or type one in (sales only). */
+    partyMode: z.enum(PARTY_MODES),
+    partyId: z.string().trim(),
+    typedParty: typedPartySchema,
     date: isoDate("Date"),
     dueDate: optionalIsoDate("Due date"),
     validUntil: optionalIsoDate("Valid until"),
@@ -49,6 +71,13 @@ export const documentSchema = z
     approve: z.boolean(),
   })
   .superRefine((v, ctx) => {
+    if (v.partyMode === "EXISTING" && !v.partyId) ctx.addIssue({ code: "custom", message: "Choose who this document is for.", path: ["partyId"] });
+    if (v.partyMode === "TYPED") {
+      if (!v.typedParty.name) ctx.addIssue({ code: "custom", message: "Enter the customer's name.", path: ["typedParty", "name"] });
+      const id = v.typedParty.ntn.replace(/[\s-]/g, "");
+      if (id && !/^(\d{7}|\d{13})$/.test(id)) ctx.addIssue({ code: "custom", message: "Use a 7-digit NTN or 13-digit CNIC.", path: ["typedParty", "ntn"] });
+      if (v.typedParty.fbrRegistrationType === "REGISTERED" && !id) ctx.addIssue({ code: "custom", message: "A registered buyer needs an NTN or CNIC.", path: ["typedParty", "ntn"] });
+    }
     if (v.dueDate && v.dueDate < v.date) ctx.addIssue({ code: "custom", message: "The due date cannot be before the document date.", path: ["dueDate"] });
     if (v.validUntil && v.validUntil < v.date) ctx.addIssue({ code: "custom", message: "Valid until cannot be before the document date.", path: ["validUntil"] });
     if (v.periodFrom && v.periodTo && v.periodTo < v.periodFrom) ctx.addIssue({ code: "custom", message: "The period ends before it starts.", path: ["periodTo"] });

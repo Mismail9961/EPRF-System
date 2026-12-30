@@ -26,6 +26,10 @@ export interface PricedLine {
   taxRateId: string | null;
   taxAmount: string;
   lineTotal: string;
+  /** FBR details typed on a line with no item. */
+  hsCode: string | null;
+  fbrUom: string | null;
+  fbrSaleType: string | null;
 }
 
 /**
@@ -74,6 +78,9 @@ export async function priceLines(tx: Tx, ctx: TenantContext, cfg: DocTypeConfig,
       taxRateId: tax?.id ?? null,
       taxAmount: toDbString(amounts.taxAmount),
       lineTotal: toDbString(amounts.lineTotal),
+      hsCode: !item && cfg.direction === "SALES" ? l.hsCode || null : null,
+      fbrUom: !item && cfg.direction === "SALES" ? l.fbrUom || null : null,
+      fbrSaleType: !item && cfg.direction === "SALES" ? l.fbrSaleType || null : null,
     };
   });
 

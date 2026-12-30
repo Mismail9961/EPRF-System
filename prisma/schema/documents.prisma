@@ -166,6 +166,11 @@ model DocumentLine {
   /// Unit cost consumed at posting time, for COGS and stock valuation.
   unitCost Decimal @default(0) @db.Decimal(18, 6)
 
+  /// FBR Digital Invoicing details typed on a line with no item; a line with an item uses the item's.
+  hsCode      String?
+  fbrUom      String?
+  fbrSaleType String?
+
   organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   document      Document       @relation(fields: [documentId], references: [id], onDelete: Cascade)
   item          Item?          @relation(fields: [itemId], references: [id], onDelete: Restrict)

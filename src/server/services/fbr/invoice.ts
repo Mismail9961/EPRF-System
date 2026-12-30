@@ -4,6 +4,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { ConflictError, NotFoundError, ValidationError, isAppError } from "@/lib/errors";
 import { FBR_CLAIM_MS, FBR_STUCK_AFTER_MS, isFbrDocumentType } from "@/lib/fbr/constants";
+import { scenarioSent } from "@/lib/fbr/rules";
 import type { FbrProblem } from "@/lib/fbr/payload";
 import { retryDelayMs } from "@/lib/fbr/response";
 import { parseRole } from "@/lib/permissions";
@@ -38,6 +39,12 @@ async function saveProblems(ctx: TenantContext, id: string, problems: FbrProblem
     data: { fbrErrors: json(problems), ...(response !== undefined ? { fbrResponse: json(response ?? null) } : {}) },
   });
 }
+
+/** Keep the scenario a sandbox invoice is sent under, even when it came from the company default. */
+const scenarioOf = (body: string) => {
+  const id = scenarioSent(body);
+  return id ? { fbrScenarioId: id } : {};
+};
 
 /** Local checks, then FBR's own validation. Nothing is approved or posted. */
 async function validate(ctx: TenantContext, id: string, config: FbrConfig) {
@@ -105,6 +112,7 @@ export async function approveWithFbr(ctx: TenantContext, id: string): Promise<{ 
         fbrStatus: offline ? "OFFLINE" : "QUEUED",
         fbrEnvironment: v.environment,
         fbrRequest: v.body,
+        ...scenarioOf(v.body),
         fbrErrors: offline ? json([{ item: "Invoice", message: o.message }]) : json([]),
         fbrAttempts: 0,
         fbrQueuedAt: now,
@@ -243,7 +251,7 @@ export async function sendToFbr(ctx: TenantContext, id: string) {
   if (v.outcome.kind === "unauthorized") throw new ValidationError(v.outcome.message);
   const now = new Date();
   await db.$transaction(async (tx) => {
-    await tx.document.update({ where: { id }, data: { fbrStatus: v.outcome.kind === "retry" ? "OFFLINE" : "QUEUED", fbrEnvironment: v.environment, fbrRequest: v.body, fbrErrors: json([]), fbrAttempts: 0, fbrQueuedAt: now, fbrNextAttemptAt: now } });
+    await tx.document.update({ where: { id }, data: { fbrStatus: v.outcome.kind === "retry" ? "OFFLINE" : "QUEUED", fbrEnvironment: v.environment, fbrRequest: v.body, ...scenarioOf(v.body), fbrErrors: json([]), fbrAttempts: 0, fbrQueuedAt: now, fbrNextAttemptAt: now } });
     await recordAudit(ctx, { action: "POST", entity: "Document", entityId: id, summary: `Queued ${doc.number} for FBR` }, tx);
   });
   return submitToFbr(ctx, id);

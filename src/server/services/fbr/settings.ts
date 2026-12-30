@@ -3,6 +3,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import { ValidationError } from "@/lib/errors";
 import { FBR_REFERENCE_ENDPOINTS, FBR_SCENARIOS, type FbrEnvironmentName } from "@/lib/fbr/constants";
+import { scenarioSent } from "@/lib/fbr/rules";
 import { isNtnOrCnic, normaliseNtnCnic } from "@/lib/fbr/payload";
 import { nullable } from "@/lib/validations/common";
 import type { FbrSettingsInput, FbrTokenInput } from "@/lib/validations/fbr";
@@ -95,11 +96,12 @@ export async function fbrOverview(ctx: TenantContext) {
   const config = await loadFbrConfig(ctx.organizationId);
   const [byStatus, scenarios, log, references] = await Promise.all([
     db.document.groupBy({ by: ["fbrStatus"], where: { ...scope(ctx), fbrStatus: { not: null }, status: { not: "VOID" } }, _count: { _all: true } }),
-    db.document.findMany({ where: { ...scope(ctx), fbrEnvironment: "SANDBOX", fbrStatus: "ACCEPTED", fbrScenarioId: { not: null } }, select: { fbrScenarioId: true }, distinct: ["fbrScenarioId"] }),
+    db.document.findMany({ where: { ...scope(ctx), fbrEnvironment: "SANDBOX", fbrStatus: "ACCEPTED" }, select: { fbrScenarioId: true, fbrRequest: true } }),
     db.fbrApiLog.findMany({ where: scope(ctx), orderBy: { createdAt: "desc" }, take: 25, include: { document: { select: { id: true, number: true, type: true } } } }),
     db.fbrReference.groupBy({ by: ["kind"], where: scope(ctx), _count: { _all: true } }),
   ]);
-  const passed = new Set(scenarios.map((s) => s.fbrScenarioId!));
+  // What was sent decides; an invoice on the company default has no scenario of its own.
+  const passed = new Set(scenarios.map((s) => scenarioSent(s.fbrRequest) ?? s.fbrScenarioId).filter((s): s is string => s !== null));
   const { token: _token, ...safe } = config;
   void _token;
   return {

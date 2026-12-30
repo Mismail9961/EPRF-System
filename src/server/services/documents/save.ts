@@ -13,6 +13,7 @@ import { type TenantContext, scope } from "@/server/tenant";
 
 import { priceLines } from "./lines";
 import { approveInTx } from "./post";
+import { resolveTypedCustomer } from "./typed-party";
 
 type Tx = Prisma.TransactionClient;
 
@@ -96,6 +97,9 @@ async function writeLines(tx: Tx, ctx: TenantContext, documentId: string, fromDo
         taxRateId: l.taxRateId,
         taxAmount: l.taxAmount,
         lineTotal: l.lineTotal,
+        hsCode: l.hsCode,
+        fbrUom: l.fbrUom,
+        fbrSaleType: l.fbrSaleType,
       },
     });
     if (fromDocumentId && l.fromLineId) {
@@ -107,9 +111,18 @@ async function writeLines(tx: Tx, ctx: TenantContext, documentId: string, fromDo
   }
 }
 
-export async function saveDocument(ctx: TenantContext, input: DocumentInput) {
-  const cfg = configFor(input.type);
+/** A customer typed on the form becomes (or is matched to) a customer record first. */
+async function withParty(tx: Tx, ctx: TenantContext, cfg: DocTypeConfig, input: DocumentInput): Promise<DocumentInput> {
+  if (input.partyMode !== "TYPED") return input;
+  if (cfg.direction !== "SALES") throw new ValidationError("Choose the supplier from your list.", { partyId: ["Choose a supplier."] });
+  if (input.fromDocumentId) throw new ValidationError("A converted document keeps the customer of the document it came from.");
+  return { ...input, partyMode: "EXISTING", partyId: await resolveTypedCustomer(tx, ctx, input.typedParty) };
+}
+
+export async function saveDocument(ctx: TenantContext, typed: DocumentInput) {
+  const cfg = configFor(typed.type);
   return db.$transaction(async (tx) => {
+    const input = await withParty(tx, ctx, cfg, typed);
     const from = await assertSource(tx, ctx, cfg, input);
     const { party, data } = await header(tx, ctx, cfg, input);
     const { lines, totals } = await priceLines(tx, ctx, cfg, input.lines);

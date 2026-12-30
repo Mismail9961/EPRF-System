@@ -4,12 +4,13 @@ import { useFormContext, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 
 import { ComboboxField, DateField, SelectField, TextField, TextareaField } from "@/components/forms/fields";
+import { FBR_REGISTRATION_LABELS, FBR_REGISTRATION_TYPES } from "@/lib/fbr/constants";
 import { FormSection, FormShell } from "@/components/forms/form-shell";
 import { useActionForm } from "@/components/forms/use-action-form";
 import { Button } from "@/components/ui/button";
 import { configFor, docBasePath } from "@/lib/documents/config";
 import type { ActionResult } from "@/lib/errors";
-import { type DocumentInput, documentSchema } from "@/lib/validations/documents";
+import { type DocumentInput, EMPTY_TYPED_PARTY, documentSchema } from "@/lib/validations/documents";
 
 import { LineEditor, type LineOptions } from "./line-editor";
 
@@ -31,6 +32,8 @@ function Header({ options, locked }: { options: DocumentFormOptions; locked: boo
   const { setValue, getValues, control } = useFormContext<DocumentInput>();
   const cfg = configFor(getValues("type"));
   const currency = useWatch({ control, name: "currency" });
+  const partyMode = useWatch({ control, name: "partyMode" });
+  const typed = partyMode === "TYPED";
   const partyLabel = cfg.direction === "SALES" ? "Customer" : "Supplier";
 
   const pickParty = (id: string) => {
@@ -40,18 +43,38 @@ function Header({ options, locked }: { options: DocumentFormOptions; locked: boo
     if (cfg.dueDate && p.termDays !== null) setValue("dueDate", addDays(getValues("date"), p.termDays), { shouldDirty: true });
   };
 
+  const switchMode = () => {
+    setValue("partyMode", typed ? "EXISTING" : "TYPED", { shouldDirty: true });
+    if (!typed) {
+      setValue("partyId", "", { shouldDirty: true });
+      setValue("typedParty", { ...EMPTY_TYPED_PARTY }, { shouldDirty: true });
+    }
+  };
+  const canType = options.typedParty && !locked;
+
   return (
     <FormSection title={cfg.one}>
-      <ComboboxField
-        name="partyId"
-        label={partyLabel}
-        required
-        disabled={locked}
-        options={options.parties.map((p) => ({ value: p.id, label: p.name, hint: p.code }))}
-        placeholder={`Choose a ${partyLabel.toLowerCase()}`}
-        onSelect={pickParty}
-        description={locked ? `Fixed by the document this was converted from.` : undefined}
-      />
+      {typed ? (
+        <TypedCustomer options={options} />
+      ) : (
+        <ComboboxField
+          name="partyId"
+          label={partyLabel}
+          required
+          disabled={locked}
+          options={options.parties.map((p) => ({ value: p.id, label: p.name, hint: p.code }))}
+          placeholder={`Choose a ${partyLabel.toLowerCase()}`}
+          onSelect={pickParty}
+          description={locked ? `Fixed by the document this was converted from.` : undefined}
+        />
+      )}
+      {canType ? (
+        <div className="sm:col-span-2 -mt-2">
+          <Button type="button" variant="link" size="sm" className="h-auto px-0" onClick={switchMode}>
+            {typed ? "Choose a saved customer instead" : "Customer not on your list? Type the details"}
+          </Button>
+        </div>
+      ) : null}
       <TextField name="reference" label="Reference" placeholder={cfg.direction === "SALES" ? "Customer PO no." : "Supplier ref."} />
       <DateField name="date" label="Date" />
       {cfg.dueDate ? <DateField name="dueDate" label={cfg.type === "SALE_ORDER" ? "Expected delivery" : "Due date"} /> : null}
@@ -64,6 +87,31 @@ function Header({ options, locked }: { options: DocumentFormOptions; locked: boo
         <TextField name="exchangeRate" label={`Rate: 1 ${currency} in ${options.baseCurrency}`} inputMode="decimal" description="Blank uses the latest rate from Settings → Currencies." />
       ) : null}
     </FormSection>
+  );
+}
+
+/** The buyer typed in by hand: saved as a customer (or matched to one by NTN or name) when the document is saved. */
+function TypedCustomer({ options }: { options: DocumentFormOptions }) {
+  return (
+    <>
+      <TextField name="typedParty.name" label="Customer name" required className="sm:col-span-2" description="Saved to Customers with this invoice. An existing customer with the same NTN or name is used instead of adding a duplicate." />
+      <TextField name="typedParty.ntn" label="NTN or CNIC" placeholder="1234567 or 13-digit CNIC" />
+      <TextField name="typedParty.phone" label="Phone" />
+      <TextField name="typedParty.address" label="Address" />
+      <TextField name="typedParty.city" label="City" />
+      {options.fbr.enabled ? (
+        <>
+          <SelectField name="typedParty.fbrProvince" label="Province" allowEmpty emptyLabel="Not set" options={options.fbr.provinces.map((p) => ({ value: p, label: p }))} />
+          <SelectField
+            name="typedParty.fbrRegistrationType"
+            label="Sales tax registration"
+            allowEmpty
+            emptyLabel="Not set"
+            options={FBR_REGISTRATION_TYPES.map((t) => ({ value: t, label: FBR_REGISTRATION_LABELS[t] }))}
+          />
+        </>
+      ) : null}
+    </>
   );
 }
 
