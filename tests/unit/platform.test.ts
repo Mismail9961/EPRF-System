@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { fbrStage, isPlatformAdmin, parseFbrStage, parsePlatformAdmins, platformFbrReadiness, profileGaps } from "@/lib/platform";
+import { fbrStage, isPlatformAdmin, monthBuckets, monthLabel, parseFbrStage, parsePlatformAdmins, platformFbrReadiness, profileGaps } from "@/lib/platform";
 
 describe("platform admins", () => {
   it("parses a comma, semicolon or space separated list, case-insensitively", () => {
@@ -75,5 +75,25 @@ describe("deployment readiness", () => {
   it("fails a relay with no secret", () => {
     const r = platformFbrReadiness({ FBR_RELAY_URL: "https://relay" });
     expect(r.find((x) => x.variable === "FBR_RELAY_URL")?.ok).toBe(false);
+  });
+});
+
+describe("month buckets", () => {
+  it("counts dates into the trailing months, oldest first, ignoring the rest", () => {
+    const now = new Date("2026-03-15T10:00:00Z");
+    const b = monthBuckets(
+      [new Date("2026-03-01T00:00:00Z"), new Date("2026-03-31T23:59:59Z"), new Date("2026-01-10T00:00:00Z"), new Date("2025-12-31T23:59:59Z"), new Date("2026-04-01T00:00:00Z")],
+      now,
+      3,
+    );
+    expect(b).toEqual([{ month: "2026-01", count: 1 }, { month: "2026-02", count: 0 }, { month: "2026-03", count: 2 }]);
+  });
+
+  it("crosses a year boundary", () => {
+    expect(monthBuckets([], new Date("2026-01-05T00:00:00Z"), 2).map((b) => b.month)).toEqual(["2025-12", "2026-01"]);
+  });
+
+  it("labels a month", () => {
+    expect(monthLabel("2026-03")).toBe("Mar 2026");
   });
 });

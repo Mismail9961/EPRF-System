@@ -19,6 +19,13 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "**.public.blob.vercel-storage.com" },
     ],
   },
+  // The platform console moved to Ledgerly Admin (PLAN.md D45).
+  async redirects() {
+    return [
+      { source: "/platform", destination: "/admin/companies", permanent: true },
+      { source: "/platform/companies/:id", destination: "/admin/companies/:id", permanent: true },
+    ];
+  },
   typescript: { ignoreBuildErrors: false },
   eslint: { ignoreDuringBuilds: false },
 };

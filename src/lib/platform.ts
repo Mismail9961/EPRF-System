@@ -78,3 +78,24 @@ export function platformFbrReadiness(env: Record<string, string | undefined>) {
     { label: "Retry queue and nightly refresh", variable: "CRON_SECRET", ok: set("CRON_SECRET"), detail: set("CRON_SECRET") ? "Set" : "Offline invoices are not retried and reference lists are not refreshed." },
   ];
 }
+
+/** Counts per calendar month (UTC), oldest first, for the `months` months ending with `now`'s month. */
+export function monthBuckets(dates: Date[], now: Date, months: number): { month: string; count: number }[] {
+  const key = (d: Date) => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+  const buckets = Array.from({ length: months }, (_, i) => {
+    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (months - 1 - i), 1));
+    return { month: key(d), count: 0 };
+  });
+  const index = new Map(buckets.map((b, i) => [b.month, i]));
+  for (const d of dates) {
+    const i = index.get(key(d));
+    if (i !== undefined) buckets[i]!.count += 1;
+  }
+  return buckets;
+}
+
+/** "2026-03" → "Mar 2026". */
+export function monthLabel(month: string): string {
+  const [y, m] = month.split("-").map(Number);
+  return new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, 1)).toLocaleString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
+}

@@ -115,9 +115,9 @@ export function UserMenu({
         </DropdownMenuItem>
         {platformAdmin ? (
           <DropdownMenuItem asChild>
-            <Link href="/platform">
+            <Link href="/admin">
               <Building2 aria-hidden="true" />
-              Platform console
+              Ledgerly Admin
             </Link>
           </DropdownMenuItem>
         ) : null}

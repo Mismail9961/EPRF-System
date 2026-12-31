@@ -6,5 +6,5 @@
       "server-only": ["../tests/support/server-only.ts"]
     }
   },
-  "include": ["seed.ts", "seed/**/*.ts"]
+  "include": ["seed.ts", "seed/**/*.ts", "create-admin.ts"]
 }

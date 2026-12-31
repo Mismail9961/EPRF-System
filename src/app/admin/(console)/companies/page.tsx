@@ -5,7 +5,7 @@ import { CheckCircle2, CircleAlert, Search } from "lucide-react";
 import { LinkTabs } from "@/components/common/link-tabs";
 import { Panel, Stat } from "@/components/common/display";
 import { StatusBadge } from "@/components/common/status-badge";
-import { STAGE_TONE, fmtDate } from "@/components/platform/shared";
+import { STAGE_TONE, adminListParams, fmtDate } from "@/components/platform/shared";
 import { DataTablePagination } from "@/components/data-table/pagination";
 import { EmptyState, PageHeader, PageShell } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
@@ -21,8 +21,6 @@ import { listCompanies } from "@/server/services/platform/companies";
 
 export const metadata: Metadata = { title: "Companies" };
 
-const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
-
 function href(base: { q: string; stage: FbrStage | null; attention: boolean }, change: Partial<{ stage: FbrStage | null; attention: boolean }>) {
   const next = { ...base, ...change };
   const qs = new URLSearchParams();
@@ -30,18 +28,15 @@ function href(base: { q: string; stage: FbrStage | null; attention: boolean }, c
   if (next.stage) qs.set("stage", next.stage);
   if (next.attention) qs.set("attention", "1");
   const s = qs.toString();
-  return s ? `/platform?${s}` : "/platform";
+  return s ? `/admin/companies?${s}` : "/admin/companies";
 }
 
 export default async function PlatformCompaniesPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const admin = await requirePlatformAdminPage();
   const sp = await searchParams;
-  const q = one(sp.q).slice(0, 100);
-  const stage = parseFbrStage(one(sp.stage));
-  const attention = one(sp.attention) === "1";
-  const page = Math.max(1, Number.parseInt(one(sp.page), 10) || 1);
-  const requested = Number.parseInt(one(sp.pageSize), 10);
-  const pageSize = (PAGE_SIZES as readonly number[]).includes(requested) ? requested : PAGE_SIZES[0];
+  const { q, page, pageSize, get } = adminListParams(sp, PAGE_SIZES);
+  const stage = parseFbrStage(get(sp.stage));
+  const attention = get(sp.attention) === "1";
 
   const data = await listCompanies(admin, { q, stage, attention, page, pageSize });
   const readiness = platformFbrReadiness(process.env);
@@ -76,7 +71,7 @@ export default async function PlatformCompaniesPage({ searchParams }: { searchPa
       </Panel>
 
       <div className="space-y-4">
-        <form method="get" action="/platform" className="flex max-w-lg gap-2" role="search">
+        <form method="get" action="/admin/companies" className="flex max-w-lg gap-2" role="search">
           {stage ? <input type="hidden" name="stage" value={stage} /> : null}
           {attention ? <input type="hidden" name="attention" value="1" /> : null}
           <Input name="q" defaultValue={q} placeholder="Company name, NTN or slug" aria-label="Search companies" />
@@ -114,7 +109,7 @@ export default async function PlatformCompaniesPage({ searchParams }: { searchPa
                 {data.rows.map((r) => (
                   <TableRow key={r.id}>
                     <TableCell className="min-w-48">
-                      <Link className="text-primary font-medium hover:underline" href={`/platform/companies/${r.id}`}>{r.name}</Link>
+                      <Link className="text-primary font-medium hover:underline" href={`/admin/companies/${r.id}`}>{r.name}</Link>
                       <p className="text-muted-foreground text-xs">{r.ntn ? `NTN ${r.ntn}` : "No NTN"} · {r.members} member{r.members === 1 ? "" : "s"} · since {fmtDate(r.createdAt)}</p>
                     </TableCell>
                     <TableCell className="max-w-56">

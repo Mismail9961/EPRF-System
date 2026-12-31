@@ -28,8 +28,14 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL(safeNext(request.nextUrl.searchParams.get("next")), request.url));
   }
 
+  // Ledgerly Admin has its own sign-in page, open to anyone; the page itself decides (D45).
+  const adminArea = request.nextUrl.pathname === "/admin" || request.nextUrl.pathname.startsWith("/admin/");
+  if (request.nextUrl.pathname === "/admin/login") return NextResponse.next();
+  // The password sign-in has no account session, only its own signed cookie, checked on the server.
+  if (adminArea && request.cookies.has("ledgerly_admin")) return NextResponse.next();
+
   if (!sessionCookie) {
-    const loginUrl = new URL("/login", request.url);
+    const loginUrl = new URL(adminArea ? "/admin/login" : "/login", request.url);
     const target = request.nextUrl.pathname + request.nextUrl.search;
     if (target && target !== "/") loginUrl.searchParams.set("next", target);
     return NextResponse.redirect(loginUrl);
@@ -62,6 +68,6 @@ export const config = {
     "/settings/:path*",
     "/profile/:path*",
     "/onboarding/:path*",
-    "/platform/:path*",
+    "/admin/:path*",
   ],
 };
