@@ -1,7 +1,8 @@
 import "server-only";
 
+import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
-import { ConflictError, NotFoundError } from "@/lib/errors";
+import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import type {
   CompanyProfileInput,
   ExchangeRateInput,
@@ -12,6 +13,7 @@ import type {
   PreferencesInput,
 } from "@/lib/validations/settings";
 import { decimalString, nullable, parseDate } from "@/lib/validations/common";
+import { storedTaxId, taxIdDigits } from "@/lib/validations/tax-ids";
 import { recordAudit } from "@/server/audit";
 import { type TenantContext, scope } from "@/server/tenant";
 
@@ -22,16 +24,38 @@ export async function getOrganization(ctx: TenantContext) {
   return org;
 }
 
+/**
+ * The seller details every FBR invoice carries. While Digital Invoicing is on,
+ * or documents are still waiting to reach FBR, the NTN cannot change and the
+ * address cannot be cleared: an invoice must never go out under a number the
+ * company is not registered with. Switch FBR off first to correct them.
+ */
+async function assertSellerDetailsEditable(tx: Prisma.TransactionClient, ctx: TenantContext, before: { ntn: string | null; addressLine1: string | null; fbrEnabled: boolean }, input: CompanyProfileInput) {
+  const ntnChanged = taxIdDigits(before.ntn) !== taxIdDigits(input.ntn);
+  const fieldErrors: Record<string, string[]> = {};
+  if (ntnChanged) {
+    if (before.fbrEnabled) fieldErrors.ntn = ["FBR Digital Invoicing is on. Switch it off in Settings → FBR Digital Invoicing before changing the NTN."];
+    else {
+      const waiting = await tx.document.count({ where: { ...scope(ctx), fbrStatus: { in: ["QUEUED", "OFFLINE"] }, status: { not: "VOID" } } });
+      if (waiting > 0) fieldErrors.ntn = [`${waiting} document${waiting === 1 ? " is" : "s are"} still waiting to reach FBR under the current NTN. Send ${waiting === 1 ? "it" : "them"} first.`];
+    }
+  }
+  if (before.fbrEnabled && !input.ntn.trim()) fieldErrors.ntn = ["FBR Digital Invoicing is on, so the company needs its NTN."];
+  if (before.fbrEnabled && before.addressLine1 && !input.addressLine1.trim()) fieldErrors.addressLine1 = ["FBR Digital Invoicing is on, so the company needs its address."];
+  if (Object.keys(fieldErrors).length > 0) throw new ValidationError("These details are printed on invoices reported to FBR.", fieldErrors);
+}
+
 export async function updateCompanyProfile(ctx: TenantContext, input: CompanyProfileInput) {
   return db.$transaction(async (tx) => {
-    const before = await tx.organization.findUniqueOrThrow({ where: { id: ctx.organizationId } });
+    const before = await tx.organization.findUniqueOrThrow({ where: { id: ctx.organizationId }, omit: { fbrSandboxToken: true, fbrProductionToken: true } });
+    await assertSellerDetailsEditable(tx, ctx, before, input);
     const after = await tx.organization.update({
       where: { id: ctx.organizationId },
       data: {
         name: input.name,
         legalName: nullable(input.legalName),
-        ntn: nullable(input.ntn),
-        strn: nullable(input.strn),
+        ntn: storedTaxId(input.ntn),
+        strn: storedTaxId(input.strn),
         addressLine1: nullable(input.addressLine1),
         addressLine2: nullable(input.addressLine2),
         city: nullable(input.city),
@@ -42,8 +66,10 @@ export async function updateCompanyProfile(ctx: TenantContext, input: CompanyPro
         website: nullable(input.website),
         logo: nullable(input.logo),
       },
+      omit: { fbrSandboxToken: true, fbrProductionToken: true },
     });
-    await recordAudit(ctx, { action: "UPDATE", entity: "Organization", entityId: ctx.organizationId, before, after, summary: "Updated company profile" }, tx);
+    const ntnNote = taxIdDigits(before.ntn) !== taxIdDigits(after.ntn) ? `; NTN changed from ${before.ntn ?? "none"} to ${after.ntn ?? "none"}` : "";
+    await recordAudit(ctx, { action: "UPDATE", entity: "Organization", entityId: ctx.organizationId, before, after, summary: `Updated company profile${ntnNote}` }, tx);
     return { id: after.id };
   });
 }

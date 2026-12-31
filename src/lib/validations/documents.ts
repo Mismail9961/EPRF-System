@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { isoDate, optionalIsoDate, optionalMoney, optionalText } from "./common";
 import { fbrItemFields, fbrPartyFields } from "./fbr";
+import { ntnOrCnicField } from "./tax-ids";
 
 const DECIMAL = /^-?\d+(\.\d+)?$/;
 const clean = (v: string) => v.replace(/,/g, "").trim();
@@ -34,7 +35,7 @@ export const EMPTY_LINE: DocumentLineInput = { fromLineId: "", itemId: "", accou
 /** A customer typed on the invoice instead of picked: saved as a customer when the invoice is saved. */
 export const typedPartySchema = z.object({
   name: optionalText("Customer name", 160),
-  ntn: optionalText("NTN or CNIC", 40),
+  ntn: ntnOrCnicField(),
   phone: optionalText("Phone", 40),
   address: optionalText("Address", 160),
   city: optionalText("City", 80),
@@ -74,9 +75,7 @@ export const documentSchema = z
     if (v.partyMode === "EXISTING" && !v.partyId) ctx.addIssue({ code: "custom", message: "Choose who this document is for.", path: ["partyId"] });
     if (v.partyMode === "TYPED") {
       if (!v.typedParty.name) ctx.addIssue({ code: "custom", message: "Enter the customer's name.", path: ["typedParty", "name"] });
-      const id = v.typedParty.ntn.replace(/[\s-]/g, "");
-      if (id && !/^(\d{7}|\d{13})$/.test(id)) ctx.addIssue({ code: "custom", message: "Use a 7-digit NTN or 13-digit CNIC.", path: ["typedParty", "ntn"] });
-      if (v.typedParty.fbrRegistrationType === "REGISTERED" && !id) ctx.addIssue({ code: "custom", message: "A registered buyer needs an NTN or CNIC.", path: ["typedParty", "ntn"] });
+      if (v.typedParty.fbrRegistrationType === "REGISTERED" && !v.typedParty.ntn) ctx.addIssue({ code: "custom", message: "A registered buyer needs an NTN or CNIC.", path: ["typedParty", "ntn"] });
     }
     if (v.dueDate && v.dueDate < v.date) ctx.addIssue({ code: "custom", message: "The due date cannot be before the document date.", path: ["dueDate"] });
     if (v.validUntil && v.validUntil < v.date) ctx.addIssue({ code: "custom", message: "Valid until cannot be before the document date.", path: ["validUntil"] });

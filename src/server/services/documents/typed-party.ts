@@ -7,6 +7,7 @@ import { nullable } from "@/lib/validations/common";
 import type { TypedPartyInput } from "@/lib/validations/documents";
 import { EMPTY_ADDRESS, readAddress } from "@/lib/validations/parties";
 import { recordAudit } from "@/server/audit";
+import { canonicalFbrProvince } from "@/server/services/fbr/province";
 import { nextNumber } from "@/server/services/numbering";
 import { type TenantContext, scope } from "@/server/tenant";
 
@@ -31,7 +32,8 @@ export async function resolveTypedCustomer(tx: Tx, ctx: TenantContext, input: Ty
     (ntn ? await tx.party.findFirst({ where: { ...where, ntn: { in: [...new Set([input.ntn.trim(), ntn])] } }, orderBy: { createdAt: "asc" } }) : null) ??
     (await tx.party.findFirst({ where: { ...where, name: { equals: name, mode: "insensitive" } }, orderBy: { createdAt: "asc" } }));
 
-  const typedAddress = { ...EMPTY_ADDRESS, line1: input.address.trim(), city: input.city.trim(), state: input.fbrProvince.trim() };
+  const province = await canonicalFbrProvince(ctx, input.fbrProvince, "typedParty.fbrProvince", tx);
+  const typedAddress = { ...EMPTY_ADDRESS, line1: input.address.trim(), city: input.city.trim(), state: province ?? "" };
 
   if (existing) {
     if (!existing.isActive) throw new ConflictError(`${existing.name} is an inactive customer. Reactivate it, or pick another customer.`);
@@ -40,9 +42,9 @@ export async function resolveTypedCustomer(tx: Tx, ctx: TenantContext, input: Ty
     }
     const address = readAddress(existing.billingAddress);
     const fill: Prisma.PartyUpdateInput = {
-      ...(!existing.ntn && ntn ? { ntn: input.ntn.trim() } : {}),
+      ...(!existing.ntn && ntn ? { ntn } : {}),
       ...(!existing.phone && input.phone ? { phone: input.phone.trim() } : {}),
-      ...(!existing.fbrProvince && input.fbrProvince ? { fbrProvince: input.fbrProvince.trim() } : {}),
+      ...(!existing.fbrProvince && province ? { fbrProvince: province } : {}),
       ...(!existing.fbrRegistrationType && input.fbrRegistrationType ? { fbrRegistrationType: input.fbrRegistrationType } : {}),
       ...(!address.line1 && typedAddress.line1 ? { billingAddress: typedAddress } : {}),
     };
@@ -59,11 +61,11 @@ export async function resolveTypedCustomer(tx: Tx, ctx: TenantContext, input: Ty
       type: "CUSTOMER",
       code: await nextNumber(tx, ctx.organizationId, "CUSTOMER", new Date()),
       name,
-      ntn: ntn ? input.ntn.trim() : null,
+      ntn: ntn || null,
       phone: nullable(input.phone),
       billingAddress: typedAddress,
       shippingAddress: typedAddress,
-      fbrProvince: nullable(input.fbrProvince),
+      fbrProvince: province,
       fbrRegistrationType: input.fbrRegistrationType || null,
     },
   });

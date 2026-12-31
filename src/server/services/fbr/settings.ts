@@ -10,7 +10,8 @@ import type { FbrSettingsInput, FbrTokenInput } from "@/lib/validations/fbr";
 import { recordAudit } from "@/server/audit";
 import { fbrJson } from "@/server/fbr/client";
 import { encryptToken } from "@/server/fbr/crypto";
-import { loadFbrConfig, logFbrCall } from "@/server/fbr/settings";
+import { LIVE_FBR_STATUSES, loadFbrConfig, logFbrCall } from "@/server/fbr/settings";
+import { canonicalFbrProvince } from "@/server/services/fbr/province";
 import { type TenantContext, scope } from "@/server/tenant";
 
 const envName = (e: FbrEnvironmentName) => (e === "SANDBOX" ? "sandbox" : "production");
@@ -18,9 +19,25 @@ const envName = (e: FbrEnvironmentName) => (e === "SANDBOX" ? "sandbox" : "produ
 /** Settings → FBR Digital Invoicing. Turning it on needs the details every invoice will carry. */
 export async function updateFbrSettings(ctx: TenantContext, input: FbrSettingsInput) {
   const config = await loadFbrConfig(ctx.organizationId);
+  const province = await canonicalFbrProvince(ctx, input.fbrProvince, "fbrProvince");
+  // A change of environment is a deliberate act: production makes every approved
+  // invoice a live tax record; back to sandbox stops live sales being reported.
+  if (input.fbrEnvironment !== config.fbrEnvironment && (input.fbrEnabled || config.fbrEnabled) && !input.confirmEnvironmentChange) {
+    throw new ValidationError("Confirm the change of environment.", {
+      confirmEnvironmentChange: [input.fbrEnvironment === "PRODUCTION" ? "Tick this to confirm invoices will be reported to FBR as live tax invoices." : "Tick this to confirm sales will no longer be reported to FBR for real."],
+    });
+  }
+  if (input.fbrEnvironment !== config.fbrEnvironment) {
+    const waiting = await db.document.count({ where: { ...scope(ctx), fbrStatus: { in: [...LIVE_FBR_STATUSES] }, status: { not: "VOID" } } });
+    if (waiting > 0) {
+      throw new ValidationError("Documents are still waiting to reach FBR.", {
+        fbrEnvironment: [`${waiting} document${waiting === 1 ? " is" : "s are"} queued for FBR ${envName(config.fbrEnvironment)}. Send ${waiting === 1 ? "it" : "them"} before changing environment.`],
+      });
+    }
+  }
   if (input.fbrEnabled) {
     const fieldErrors: Record<string, string[]> = {};
-    if (!input.fbrProvince) fieldErrors.fbrProvince = ["Choose the province the company is registered in."];
+    if (!province) fieldErrors.fbrProvince = ["Choose the province the company is registered in."];
     if (!config.hasToken[input.fbrEnvironment]) fieldErrors.fbrEnvironment = [`Save the ${envName(input.fbrEnvironment)} token below first.`];
     if (!isNtnOrCnic(normaliseNtnCnic(config.ntn))) fieldErrors.fbrEnabled = ["Set the company's 7-digit NTN in Settings → Company profile first."];
     if (!config.addressLine1) fieldErrors.fbrEnabled = [...(fieldErrors.fbrEnabled ?? []), "Add the company address in Settings → Company profile first."];
@@ -33,7 +50,7 @@ export async function updateFbrSettings(ctx: TenantContext, input: FbrSettingsIn
       data: {
         fbrEnabled: input.fbrEnabled,
         fbrEnvironment: input.fbrEnvironment,
-        fbrProvince: nullable(input.fbrProvince),
+        fbrProvince: province,
         fbrBusinessNature: nullable(input.fbrBusinessNature),
         fbrSector: nullable(input.fbrSector),
         fbrSoftwareRegNo: nullable(input.fbrSoftwareRegNo),
@@ -50,6 +67,12 @@ export async function updateFbrSettings(ctx: TenantContext, input: FbrSettingsIn
 
 /** Store a token. It is encrypted before it reaches the database, and is never read back to the browser. */
 export async function saveFbrToken(ctx: TenantContext, input: FbrTokenInput) {
+  // The commonest mix-up: the sandbox token pasted into production, or the reverse.
+  const config = await loadFbrConfig(ctx.organizationId);
+  const other: FbrEnvironmentName = input.environment === "SANDBOX" ? "PRODUCTION" : "SANDBOX";
+  if (config.hasToken[other] && config.token(other) === input.token) {
+    throw new ValidationError("That token is already saved.", { token: [`This is the ${envName(other)} token. IRIS issues a separate ${envName(input.environment)} token; paste that one here.`] });
+  }
   const cipher = encryptToken(input.token);
   await db.$transaction(async (tx) => {
     await tx.organization.update({

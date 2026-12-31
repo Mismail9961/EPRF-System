@@ -123,7 +123,9 @@ export default async function FbrSettingsPage() {
           fbrSoftwareRegNo: c.fbrSoftwareRegNo ?? "",
           fbrDefaultScenarioId: c.fbrDefaultScenarioId ?? "",
           fbrLogoUrl: c.fbrLogoUrl ?? "",
+          confirmEnvironmentChange: false,
         }}
+        scenariosPassed={o.scenarios.filter((s) => s.passed).length}
       />
 
       <Panel title="Tokens">

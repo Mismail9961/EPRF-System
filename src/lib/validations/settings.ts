@@ -11,12 +11,14 @@ import {
   positiveMoney,
   requiredText,
 } from "./common";
+import { ntnOrCnicField, strnField, taxIdDigits } from "./tax-ids";
 
 export const companyProfileSchema = z.object({
   name: requiredText("Company name", 120),
   legalName: optionalText("Legal name", 160),
-  ntn: optionalText("NTN", 40),
-  strn: optionalText("STRN", 40),
+  /** The company's own NTN, or the owner's CNIC for a sole proprietor. Sent to FBR on every invoice. */
+  ntn: ntnOrCnicField(),
+  strn: strnField(),
   addressLine1: optionalText("Address", 160),
   addressLine2: optionalText("Address line 2", 160),
   city: optionalText("City", 80),
@@ -26,6 +28,11 @@ export const companyProfileSchema = z.object({
   email: optionalEmail(),
   website: optionalText("Website", 160),
   logo: optionalText("Logo", 500),
+}).superRefine((v, ctx) => {
+  if (v.strn && !v.ntn) ctx.addIssue({ code: "custom", message: "A sales-tax registered company has an NTN too. Enter it.", path: ["ntn"] });
+  const ntn = taxIdDigits(v.ntn);
+  const strn = taxIdDigits(v.strn);
+  if (strn.length === 7 && ntn && strn !== ntn) ctx.addIssue({ code: "custom", message: "A 7-digit STRN is the NTN itself, and this one does not match the NTN.", path: ["strn"] });
 });
 export type CompanyProfileInput = z.infer<typeof companyProfileSchema>;
 

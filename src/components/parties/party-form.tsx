@@ -81,8 +81,8 @@ export function PartyForm({
         <TextField name="website" label="Website" type="url" />
       </FormSection>
       <FormSection title="Tax registration">
-        <TextField name="ntn" label={kind === "CUSTOMER" ? "NTN / CNIC" : "NTN"} description={kind === "CUSTOMER" ? "7-digit NTN, or 13-digit CNIC for an individual." : undefined} />
-        <TextField name="strn" label="STRN" />
+        <TextField name="ntn" label="NTN / CNIC" inputMode="numeric" autoComplete="off" description="7-digit NTN, or 13-digit CNIC for an individual. Digits only; spaces and dashes are fine." />
+        <TextField name="strn" label="STRN" inputMode="numeric" autoComplete="off" description="13-digit Sales Tax Registration Number, if registered for sales tax." />
       </FormSection>
       {kind === "CUSTOMER" ? (
         <FormSection title="FBR Digital Invoicing" description="Printed on invoices reported to FBR. Use the customer's province and registration as FBR has them.">

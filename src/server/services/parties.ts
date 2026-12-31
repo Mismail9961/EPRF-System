@@ -2,14 +2,15 @@ import "server-only";
 
 import type { PartyType, Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
-import { FBR_PROVINCES } from "@/lib/fbr/constants";
 import { ConflictError, NotFoundError } from "@/lib/errors";
 import { type ListParams, paginate } from "@/lib/list-params";
 import { D, type Decimal, isZero, toDbString } from "@/lib/money";
 import { decimalString, nullable, parseDate } from "@/lib/validations/common";
 import { EMPTY_ADDRESS, type PartyInput, type PartyKind } from "@/lib/validations/parties";
+import { storedTaxId } from "@/lib/validations/tax-ids";
 import { recordAudit } from "@/server/audit";
 import { buildPartyOpeningLines } from "@/server/posting/party-opening";
+import { canonicalFbrProvince, fbrProvinceList } from "@/server/services/fbr/province";
 import { postJournal, reverseJournal, systemAccountIds } from "@/server/services/ledger";
 import { nextNumber, peekNumber } from "@/server/services/numbering";
 import { type TenantContext, scope } from "@/server/tenant";
@@ -159,7 +160,7 @@ async function postOpening(tx: Tx, ctx: TenantContext, party: { id: string; code
 // Create / update
 // ---------------------------------------------------------------------------
 
-function partyData(input: PartyInput) {
+function partyData(input: PartyInput, fbrProvince: string | null) {
   return {
     name: input.name,
     displayName: nullable(input.displayName),
@@ -167,15 +168,15 @@ function partyData(input: PartyInput) {
     phone: nullable(input.phone),
     mobile: nullable(input.mobile),
     website: nullable(input.website),
-    ntn: nullable(input.ntn),
-    strn: nullable(input.strn),
+    ntn: storedTaxId(input.ntn),
+    strn: storedTaxId(input.strn),
     billingAddress: input.billingAddress,
     shippingAddress: input.shippingSame ? input.billingAddress : input.shippingAddress,
     paymentTermId: nullable(input.paymentTermId),
     creditLimit: input.creditLimit ? decimalString(input.creditLimit) : null,
     currency: nullable(input.currency),
     notes: nullable(input.notes),
-    fbrProvince: nullable(input.fbrProvince),
+    fbrProvince,
     fbrRegistrationType: input.fbrRegistrationType || null,
   };
 }
@@ -199,6 +200,7 @@ export async function saveParty(ctx: TenantContext, input: PartyInput) {
   try {
     return await db.$transaction(async (tx) => {
       await assertTerm(tx, ctx, input.paymentTermId);
+      const fbrProvince = await canonicalFbrProvince(ctx, input.fbrProvince, "fbrProvince", tx);
       const opening = D(input.openingBalance.replace(/,/g, "") || "0");
       const openingDate = input.openingBalanceDate ? parseDate(input.openingBalanceDate) : null;
 
@@ -207,7 +209,7 @@ export async function saveParty(ctx: TenantContext, input: PartyInput) {
         const created = await tx.party.create({
           data: {
             ...scope(ctx),
-            ...partyData(input),
+            ...partyData(input, fbrProvince),
             type: resolveType(kind, input.alsoOther),
             code,
             openingBalance: toDbString(opening),
@@ -225,7 +227,7 @@ export async function saveParty(ctx: TenantContext, input: PartyInput) {
       const after = await tx.party.update({
         where: { id: before.id },
         data: {
-          ...partyData(input),
+          ...partyData(input, fbrProvince),
           type: input.alsoOther ? "BOTH" : before.type === "BOTH" ? kind : before.type,
           code: input.code || before.code,
           openingBalance: toDbString(opening),
@@ -303,13 +305,12 @@ export async function updatePartyNotes(ctx: TenantContext, kind: PartyKind, id: 
 export async function partyFormOptions(ctx: TenantContext) {
   const [terms, provinces] = await Promise.all([
     db.paymentTerm.findMany({ where: { ...scope(ctx), isActive: true }, orderBy: { days: "asc" } }),
-    db.fbrReference.findMany({ where: { ...scope(ctx), kind: "PROVINCE" }, orderBy: { description: "asc" }, select: { description: true } }),
+    fbrProvinceList(ctx),
   ]);
   return {
     terms,
     defaultTermId: terms.find((t) => t.isDefault)?.id ?? "",
-    /** PRAL's spelling once synced (D43), else FBR's published list. */
-    provinces: provinces.length > 0 ? provinces.map((p) => p.description) : [...FBR_PROVINCES],
+    provinces,
   };
 }
 

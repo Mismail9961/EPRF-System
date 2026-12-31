@@ -95,7 +95,7 @@ function TypedCustomer({ options }: { options: DocumentFormOptions }) {
   return (
     <>
       <TextField name="typedParty.name" label="Customer name" required className="sm:col-span-2" description="Saved to Customers with this invoice. An existing customer with the same NTN or name is used instead of adding a duplicate." />
-      <TextField name="typedParty.ntn" label="NTN or CNIC" placeholder="1234567 or 13-digit CNIC" />
+      <TextField name="typedParty.ntn" label="NTN or CNIC" inputMode="numeric" autoComplete="off" placeholder="7-digit NTN or 13-digit CNIC" description="Required for a registered buyer. Check it against the buyer's certificate: FBR rejects a wrong one." />
       <TextField name="typedParty.phone" label="Phone" />
       <TextField name="typedParty.address" label="Address" />
       <TextField name="typedParty.city" label="City" />

@@ -35,8 +35,48 @@ function LogoField() {
   );
 }
 
-export function FbrSettingsForm({ defaults, canEdit, provinces }: { defaults: FbrSettingsInput; canEdit: boolean; provinces: string[] }) {
-  const { form, onSubmit, formError } = useActionForm({ schema: fbrSettingsSchema, defaultValues: defaults, action: saveFbrSettings, successMessage: "FBR settings saved." });
+/** Shown only when the environment picked differs from the saved one. */
+function EnvironmentChangeConfirm({ saved, scenariosPassed }: { saved: FbrEnvironmentName; scenariosPassed: number }) {
+  const { watch } = useFormContext<FbrSettingsInput>();
+  const env = watch("fbrEnvironment");
+  if (env === saved) return null;
+  const toProduction = env === "PRODUCTION";
+  return (
+    <div className="border-destructive/40 bg-destructive/5 space-y-2 rounded-lg border p-4 sm:col-span-2" role="alert">
+      <p className="text-sm font-medium">{toProduction ? "You are about to go live with FBR" : "You are about to leave production"}</p>
+      <ul className="text-muted-foreground list-disc space-y-1 pl-5 text-xs">
+        {toProduction ? (
+          <>
+            <li>Every invoice and credit note approved from now on is reported to FBR as a real tax invoice under the company&apos;s NTN.</li>
+            <li>An invoice FBR has accepted cannot be deleted or edited; it can only be reversed with a credit note.</li>
+            <li>
+              {scenariosPassed > 0
+                ? `${scenariosPassed} sandbox scenario${scenariosPassed === 1 ? " has" : "s have"} passed. Make sure every scenario IRIS assigned you is among them.`
+                : "No sandbox scenario has passed yet. IRIS issues the production token only once your assigned scenarios pass."}
+            </li>
+            <li>Check the company NTN, name and address in Company profile match IRIS exactly.</li>
+          </>
+        ) : (
+          <>
+            <li>Invoices approved from now on go to FBR&apos;s sandbox only. They are not reported for real and carry no valid FBR number.</li>
+            <li>Invoices already accepted in production are not affected.</li>
+          </>
+        )}
+      </ul>
+      <SwitchField name="confirmEnvironmentChange" label={toProduction ? "I understand: report live invoices to FBR" : "I understand: stop reporting live invoices"} />
+    </div>
+  );
+}
+
+export function FbrSettingsForm({ defaults, canEdit, provinces, scenariosPassed }: { defaults: FbrSettingsInput; canEdit: boolean; provinces: string[]; scenariosPassed: number }) {
+  const { form, onSubmit, formError } = useActionForm({
+    schema: fbrSettingsSchema,
+    defaultValues: defaults,
+    action: saveFbrSettings,
+    successMessage: "FBR settings saved.",
+    // A confirmation covers one change only; the next one is asked for again.
+    onSuccess: () => form.setValue("confirmEnvironmentChange", false),
+  });
   const options = (list: readonly string[], current: string) => [...new Set([...list, ...(current ? [current] : [])])].map((v) => ({ value: v, label: v }));
   return (
     <FormShell form={form} onSubmit={onSubmit} formError={formError} submitLabel="Save FBR settings">
@@ -45,10 +85,11 @@ export function FbrSettingsForm({ defaults, canEdit, provinces }: { defaults: Fb
           <SwitchField name="fbrEnabled" label="Report sales invoices to FBR" description="Needs the company NTN and address, a province and a token for the chosen environment." className="sm:col-span-2" />
           <SelectField name="fbrEnvironment" label="Environment" options={FBR_ENVIRONMENTS.map((e) => ({ value: e, label: FBR_ENVIRONMENT_LABELS[e] }))} description="Sandbox until every assigned scenario passes and IRIS issues the production token." />
           <SelectField name="fbrDefaultScenarioId" label="Default sandbox scenario" allowEmpty emptyLabel="None: choose per invoice" options={FBR_SCENARIOS.map((s) => ({ value: s, label: s }))} />
+          <EnvironmentChangeConfirm saved={defaults.fbrEnvironment} scenariosPassed={scenariosPassed} />
         </FormSection>
         <FormSection title="Seller details" description="As registered in IRIS. Name, NTN and address come from Company profile.">
-          <SelectField name="fbrProvince" label="Province" required options={options(provinces, defaults.fbrProvince)} />
-          <TextField name="fbrSoftwareRegNo" label="Software registration number" description="Only if FBR issued one; printed on invoices." />
+          <SelectField name="fbrProvince" label="Province" required options={options(provinces, defaults.fbrProvince)} description="The province of registration in IRIS; FBR rejects invoices with any other." />
+          <TextField name="fbrSoftwareRegNo" label="Software registration number" autoComplete="off" description="Only if FBR issued one, exactly as issued; printed on invoices." />
           <TextField name="fbrBusinessNature" label="Business nature" description="What you chose in IRIS; it decides your sandbox scenarios." />
           <TextField name="fbrSector" label="Sector" />
         </FormSection>
@@ -89,8 +130,11 @@ export function FbrTokenCard({ environment, savedAt, canEdit, active }: { enviro
         <>
           <div className="space-y-1.5">
             <Label htmlFor={`token-${environment}`}>{savedAt ? "Replace with a new token" : "Paste the token from IRIS"}</Label>
-            <Input id={`token-${environment}`} type="password" autoComplete="off" spellCheck={false} value={token} onChange={(e) => setToken(e.target.value)} placeholder={`${name} token from IRIS → Digital Invoicing`} />
+            <Input id={`token-${environment}`} type="password" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} data-1p-ignore data-lpignore="true" value={token} onChange={(e) => setToken(e.target.value)} placeholder={`${name} token from IRIS → Digital Invoicing`} />
           </div>
+          <p className="text-muted-foreground text-xs">
+            Paste the {name.toLowerCase()} token only, from IRIS → Digital Invoicing → {name} Environment. Never share it by email or chat: anyone with it can report invoices under your NTN.
+          </p>
           <div className="flex flex-wrap gap-2">
             <Button type="button" onClick={save} disabled={pending || token.trim().length === 0}>
               <KeyRound className="size-4" aria-hidden="true" />
