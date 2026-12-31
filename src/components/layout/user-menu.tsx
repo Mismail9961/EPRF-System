@@ -3,7 +3,7 @@
 import { useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LogOut, Settings, ShieldCheck, UserRound } from "lucide-react";
+import { Building2, LogOut, Settings, ShieldCheck, UserRound } from "lucide-react";
 import { toast } from "sonner";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -36,12 +36,15 @@ export function UserMenu({
   image,
   role,
   emailVerified,
+  platformAdmin = false,
 }: {
   name: string;
   email: string;
   image?: string | null;
   role: Role;
   emailVerified: boolean;
+  /** The operator of this deployment (PLAN.md D45). */
+  platformAdmin?: boolean;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -110,6 +113,14 @@ export function UserMenu({
             Settings
           </Link>
         </DropdownMenuItem>
+        {platformAdmin ? (
+          <DropdownMenuItem asChild>
+            <Link href="/platform">
+              <Building2 aria-hidden="true" />
+              Platform console
+            </Link>
+          </DropdownMenuItem>
+        ) : null}
         {!emailVerified ? (
           <DropdownMenuItem asChild>
             <Link href="/verify-email">

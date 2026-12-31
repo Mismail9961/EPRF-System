@@ -90,6 +90,7 @@ src/
     utils.ts
   server/
     tenant.ts                 # ⬅ THE scoping helper (see §4)
+    platform.ts               # operator guard for /platform, the one cross-company view (D45)
     actions/                  # server actions per module
     services/
       ledger.ts               # postJournal / reverseJournal — the only writer of JournalLine
@@ -615,4 +616,15 @@ Where the spec was silent, Ledgerly follows QuickBooks / Zoho Books / Xero conve
   schema, as happened twice with the FBR columns. Preview and local builds skip it, so a preview
   never changes a database another deployment uses. `src/lib/db.ts` does not require
   `DATABASE_URL` while Next.js builds (it never queries then); the running app still does.
-
+- **D45 — Platform console, the one cross-company view.** `/platform` shows the operator of a
+  deployment every company and how far each has got with FBR Digital Invoicing: stage (not
+  started, token saved, sandbox on, live), what the company profile still lacks (NTN, address,
+  province, business nature and sector), sandbox scenarios passed, invoices accepted, waiting
+  (with the oldest) and refused, connection failures in the last 24 hours, the team, and the
+  recent PRAL log; plus whether the deployment-wide FBR variables are set. Operators are the
+  verified addresses in `PLATFORM_ADMIN_EMAILS`, outside the database, so no company can grant
+  it; anyone else gets a 404. It is the only exception to tenant scoping: `src/server/platform.ts`
+  is its guard and only `src/server/services/platform/**` reads across companies, taking the
+  `PlatformAdmin` the guard returns. It is read-only (no server action), so it cannot change a
+  company's data or settings: companies keep running their own FBR setup. It never selects a
+  token, its ciphertext, or a stored request body beyond the scenario id read from it.

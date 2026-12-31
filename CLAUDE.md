@@ -29,7 +29,8 @@ npm run seed           # demo company with 6 months of data
    No `+`, `*`, `toFixed` on monetary values. No `parseFloat` on an amount.
 2. **Every query is tenant-scoped.** Call `requireTenant()` / `requirePermission()` from
    `src/server/tenant.ts` and spread `scope(ctx)` into the Prisma `where`. Never import
-   `src/lib/db` outside `src/server/`.
+   `src/lib/db` outside `src/server/`. The one exception is the read-only platform console
+   (`src/server/platform.ts`, `src/server/services/platform/`, PLAN.md D45).
 3. **Only `src/server/services/ledger.ts` writes `JournalLine`.** Everything posts through
    `postJournal`, inside the caller's `$transaction`, and must balance to 4 dp.
 4. **Balances and reports read the ledger**, not stored document totals.

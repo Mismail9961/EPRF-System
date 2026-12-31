@@ -4,16 +4,18 @@ import { AppSidebar } from "@/components/layout/app-sidebar";
 import { Topbar } from "@/components/layout/topbar";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { recentNotifications } from "@/server/services/notifications";
+import { getPlatformAdmin } from "@/server/platform";
 import { getSession, listUserOrganizations, requireTenantPage } from "@/server/tenant";
 
 export default async function AppLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   const ctx = await requireTenantPage();
-  const [organizations, notifications, session] = await Promise.all([
+  const [organizations, notifications, session, platformAdmin] = await Promise.all([
     listUserOrganizations(),
     recentNotifications(ctx),
     getSession(),
+    getPlatformAdmin(),
   ]);
 
   const permissions = [...ctx.permissions];
@@ -35,6 +37,7 @@ export default async function AppLayout({
             image: session?.user.image ?? null,
             role: ctx.role,
             emailVerified: ctx.emailVerified,
+            platformAdmin: platformAdmin !== null,
           }}
           notifications={notifications.items}
           unreadCount={notifications.unreadCount}
