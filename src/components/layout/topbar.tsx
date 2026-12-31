@@ -29,6 +29,7 @@ export function Topbar({
     image?: string | null;
     role: Role;
     emailVerified: boolean;
+    platformAdmin?: boolean;
   };
   notifications: NotificationItem[];
   unreadCount: number;

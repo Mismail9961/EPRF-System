@@ -62,5 +62,6 @@ export const config = {
     "/settings/:path*",
     "/profile/:path*",
     "/onboarding/:path*",
+    "/platform/:path*",
   ],
 };
