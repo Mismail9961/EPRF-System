@@ -118,3 +118,22 @@ model Notification {
   @@index([organizationId, userId, readAt])
   @@map("notification")
 }
+
+/// What a Ledgerly administrator did from /admin (PLAN.md D48). Deliberately
+/// linked to no company or user: it has to outlive the company or user it
+/// describes, so it stores names and ids as plain text.
+model PlatformAuditLog {
+  id         String   @id @default(cuid())
+  adminEmail String
+  action     String
+  entity     String
+  entityId   String
+  entityName String
+  summary    String
+  details    Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("platform_audit_log")
+}

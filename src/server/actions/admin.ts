@@ -1,11 +1,15 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
+import { z } from "zod";
 
 import { ADMIN_COOKIE, ADMIN_SESSION_MS, adminPasswordProblem, passwordsMatch, signAdminSession } from "@/lib/admin-session";
-import type { ActionResult } from "@/lib/errors";
+import { type ActionResult, actionError } from "@/lib/errors";
 import { parsePlatformAdmins } from "@/lib/platform";
-import { adminSignInSchema } from "@/lib/validations/admin";
+import { adminSignInSchema, deleteCompanySchema, deleteUserSchema } from "@/lib/validations/admin";
+import { requirePlatformAdmin } from "@/server/platform";
+import { deleteCompany, deleteUser } from "@/server/services/platform/delete";
 
 /**
  * Ledgerly Admin password sign-in (PLAN.md D45). Not a tenant action, so it
@@ -50,4 +54,35 @@ export async function adminSignIn(input: unknown): Promise<ActionResult<{ email:
 export async function adminSignOut(): Promise<ActionResult<null>> {
   (await cookies()).delete(ADMIN_COOKIE);
   return { ok: true, data: null };
+}
+
+/**
+ * The two deletions of PLAN.md D48. Same order as every action: parse, check
+ * the caller is an administrator, do the work; the service records the
+ * PlatformAuditLog entry inside the same transaction as the delete.
+ */
+function adminAction<S extends z.ZodType, R>(schema: S, handler: (admin: Awaited<ReturnType<typeof requirePlatformAdmin>>, input: z.output<S>) => Promise<R>, paths: readonly string[]) {
+  return async (input: z.input<S>): Promise<ActionResult<R>> => {
+    try {
+      const parsed = schema.safeParse(input);
+      if (!parsed.success) {
+        const flat = z.flattenError(parsed.error);
+        return { ok: false, error: flat.formErrors[0] ?? "Please check the highlighted fields.", code: "VALIDATION", fieldErrors: flat.fieldErrors as Record<string, string[]> };
+      }
+      const admin = await requirePlatformAdmin();
+      const data = await handler(admin, parsed.data);
+      for (const path of paths) revalidatePath(path);
+      return { ok: true, data };
+    } catch (error) {
+      return actionError(error);
+    }
+  };
+}
+
+export async function deleteCompanyAction(input: z.input<typeof deleteCompanySchema>) {
+  return adminAction(deleteCompanySchema, deleteCompany, ["/admin", "/admin/companies", "/admin/users"])(input);
+}
+
+export async function deleteUserAction(input: z.input<typeof deleteUserSchema>) {
+  return adminAction(deleteUserSchema, deleteUser, ["/admin", "/admin/users"])(input);
 }

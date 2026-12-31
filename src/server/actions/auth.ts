@@ -110,7 +110,8 @@ export async function createCompanyAction(
     }
 
     const requestHeaders = await headers();
-    const session = await auth.api.getSession({ headers: requestHeaders });
+    // Checked against the database: a login deleted moments ago cannot create a company.
+    const session = await auth.api.getSession({ headers: requestHeaders, query: { disableCookieCache: true } });
     if (!session?.user) {
       return { ok: false, error: "You need to sign in to do that.", code: "UNAUTHORIZED" };
     }

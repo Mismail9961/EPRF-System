@@ -637,8 +637,8 @@ Where the spec was silent, Ledgerly follows QuickBooks / Zoho Books / Xero conve
   typed at a hidden prompt and stored only as Better Auth's hash. No password is ever in the
   repository. This is the only exception to tenant scoping: `src/server/platform.ts` is its
   guard and only `src/server/services/platform/**` reads across companies, taking the
-  `PlatformAdmin` the guard returns. It is read-only (its only server actions sign the administrator in and out), so it cannot
-  change a company's data or settings, and it never selects a token, its ciphertext, a password hash, a
+  `PlatformAdmin` the guard returns. Apart from the deletions of D48 it is read-only (its other server actions sign the administrator
+  in and out), so it cannot change a company's data or settings, and it never selects a token, its ciphertext, a password hash, a
   session token, or a stored request body beyond the scenario id read from it.
 - **D46 — Whole-app inspection and hardening.** `tests/e2e/every-page.spec.ts` opens every
   linked page of a seeded company and fails on 404/5xx, the error screen, browser exceptions
@@ -662,3 +662,23 @@ Where the spec was silent, Ledgerly follows QuickBooks / Zoho Books / Xero conve
   Changing environment while reporting is on needs an explicit confirmation, and is refused
   while documents are queued. A token pasted with `Bearer`, quotes or stray characters is
   refused, as is the other environment's token pasted into this one.
+- **D48 — Ledgerly Admin can delete a company, or a login with no company.** The one place
+  posted records are hard-deleted, because the company that owns them goes too (an exception to
+  non-negotiable 5). The company page has a Delete company dialog: it lists what goes (documents,
+  journal entries, parties, items, members), warns about invoices reported to FBR in production
+  (the business must keep its own records) and invoices still waiting to reach FBR, and enables
+  its button only once the company's name is typed exactly. Members who belong to no other
+  company, so would be left with no access, can be deleted with it (ticked by default); an
+  administrator's login and the one doing the deleting never are. Users lists a Delete button
+  only for a login with no company; the server refuses any other, an address on
+  `PLATFORM_ADMIN_EMAILS` and the administrator's own login, and needs the email typed. Rows that
+  hold `onDelete: Restrict` relations are removed first in `PURGE_ORDER`
+  (`src/server/services/platform/delete.ts`; journal lines through `purgeCompanyLedger` in
+  ledger.ts), then the company's cascade removes the rest, all in one transaction; a unit test
+  fails if a new Restrict relation is not covered. Uploaded files under the company's id are then
+  removed from Blob storage, best effort. Sessions pointing at the company are cleared, and a
+  session whose active company no longer exists falls back to the user's next company, else
+  onboarding. A deleted login's cached session cookie is caught by a database check before
+  onboarding or creating a company, which signs it out. Each deletion is written to
+  `PlatformAuditLog`, which has no link to any company or user so it outlives them, and is shown
+  as the admin log on Users.

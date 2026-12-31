@@ -46,7 +46,7 @@ export default async function PlatformCompaniesPage({ searchParams }: { searchPa
 
   return (
     <PageShell>
-      <PageHeader title="Companies" description="Every company on this Ledgerly deployment and how far each has got with FBR Digital Invoicing. Read-only: companies change their own FBR settings." />
+      <PageHeader title="Companies" description="Every company on this Ledgerly deployment and how far each has got with FBR Digital Invoicing. Companies change their own FBR settings; open one to see its details or delete it." />
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         <Stat label="Companies" value={String(all)} />

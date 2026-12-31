@@ -10,7 +10,8 @@ import { getTenant } from "@/server/tenant";
 export const metadata: Metadata = { title: "Set up your company" };
 
 export default async function OnboardingPage() {
-  const session = await auth.api.getSession({ headers: await headers() });
+  // Skip the cookie cache: a login deleted in the last few minutes is signed out, not offered a company.
+  const session = await auth.api.getSession({ headers: await headers(), query: { disableCookieCache: true } });
   if (!session?.user) redirect("/login?expired=1");
 
   const tenant = await getTenant();
