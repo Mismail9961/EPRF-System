@@ -3,6 +3,7 @@ import { z } from "zod";
 import { CURRENCY_CODES } from "@/lib/countries";
 
 import { fbrPartyFields } from "./fbr";
+import { ntnOrCnicField, strnField } from "./tax-ids";
 import { optionalEmail, optionalId, optionalIsoDate, optionalMoney, optionalText, requiredText } from "./common";
 
 export const addressSchema = z.object({
@@ -43,8 +44,8 @@ export const partySchema = z
     phone: optionalText("Phone", 40),
     mobile: optionalText("Mobile", 40),
     website: optionalText("Website", 160),
-    ntn: optionalText("NTN", 40),
-    strn: optionalText("STRN", 40),
+    ntn: ntnOrCnicField(),
+    strn: strnField(),
     billingAddress: addressSchema,
     shippingSame: z.boolean(),
     shippingAddress: addressSchema,
@@ -59,6 +60,13 @@ export const partySchema = z
   .refine((v) => !/[1-9]/.test(v.openingBalance) || v.openingBalanceDate !== "", {
     message: "Give the date the opening balance is as at.",
     path: ["openingBalanceDate"],
+  })
+  .superRefine((v, ctx) => {
+    if (v.strn && !v.ntn) ctx.addIssue({ code: "custom", message: "Anyone with an STRN has an NTN (or CNIC) too. Enter it.", path: ["ntn"] });
+    if (v.fbrRegistrationType === "REGISTERED" && !v.ntn) ctx.addIssue({ code: "custom", message: "A registered buyer needs an NTN or CNIC; FBR rejects the invoice without one.", path: ["ntn"] });
+    if (v.fbrRegistrationType === "UNREGISTERED" && v.strn) {
+      ctx.addIssue({ code: "custom", message: "This party has an STRN, so they are registered for sales tax. Choose Registered, or clear the STRN.", path: ["fbrRegistrationType"] });
+    }
   });
 export type PartyInput = z.infer<typeof partySchema>;
 

@@ -41,8 +41,8 @@ export function CompanyForm({ defaults, canEdit }: { defaults: CompanyProfileInp
         <FormSection title="Business details" description="How the company appears on documents.">
           <TextField name="name" label="Company name" required />
           <TextField name="legalName" label="Legal name" />
-          <TextField name="ntn" label="NTN" description="National Tax Number" />
-          <TextField name="strn" label="STRN" description="Sales Tax Registration Number" />
+          <TextField name="ntn" label="NTN" inputMode="numeric" autoComplete="off" placeholder="1234567" description="7-digit National Tax Number exactly as in IRIS (or the owner's 13-digit CNIC for a sole proprietor). Sent to FBR on every invoice; locked while FBR reporting is on." />
+          <TextField name="strn" label="STRN" inputMode="numeric" autoComplete="off" description="13-digit Sales Tax Registration Number from the sales tax certificate." />
           <LogoField disabled={!canEdit} />
         </FormSection>
         <FormSection title="Address and contact">

@@ -650,3 +650,15 @@ Where the spec was silent, Ledgerly follows QuickBooks / Zoho Books / Xero conve
   list (never the raw query). Account linking keeps Better Auth's default: a Google identity
   joins an existing account only when that account's email is confirmed.
 
+- **D47 — Strict FBR details on entry.** NTN, CNIC and STRN are checked by one rule set
+  (`src/lib/validations/tax-ids.ts`) on the company profile, customers, suppliers and the buyer
+  typed on an invoice: digits with optional spaces/dashes only; NTN 7 digits (the old
+  `1234567-8` check-digit form is refused with a message, not trimmed); CNIC 13 digits not
+  starting with 0; STRN 13 digits or the 7-digit NTN; obvious sample numbers refused. They are
+  stored digits only. An STRN needs an NTN, a registered buyer needs an NTN, an unregistered
+  buyer cannot have an STRN. Provinces are matched server-side to PRAL's synced list (else
+  FBR's published one) and stored in FBR's spelling. While FBR reporting is on, or documents
+  are still queued for FBR, the company NTN cannot change and the address cannot be cleared.
+  Changing environment while reporting is on needs an explicit confirmation, and is refused
+  while documents are queued. A token pasted with `Bearer`, quotes or stray characters is
+  refused, as is the other environment's token pasted into this one.
