@@ -90,7 +90,7 @@ src/
     utils.ts
   server/
     tenant.ts                 # ⬅ THE scoping helper (see §4)
-    platform.ts               # operator guard for /platform, the one cross-company view (D45)
+    platform.ts               # guard for Ledgerly Admin (/admin), the one cross-company view (D45)
     actions/                  # server actions per module
     services/
       ledger.ts               # postJournal / reverseJournal — the only writer of JournalLine
@@ -616,15 +616,22 @@ Where the spec was silent, Ledgerly follows QuickBooks / Zoho Books / Xero conve
   schema, as happened twice with the FBR columns. Preview and local builds skip it, so a preview
   never changes a database another deployment uses. `src/lib/db.ts` does not require
   `DATABASE_URL` while Next.js builds (it never queries then); the running app still does.
-- **D45 — Platform console, the one cross-company view.** `/platform` shows the operator of a
-  deployment every company and how far each has got with FBR Digital Invoicing: stage (not
-  started, token saved, sandbox on, live), what the company profile still lacks (NTN, address,
-  province, business nature and sector), sandbox scenarios passed, invoices accepted, waiting
-  (with the oldest) and refused, connection failures in the last 24 hours, the team, and the
-  recent PRAL log; plus whether the deployment-wide FBR variables are set. Operators are the
-  verified addresses in `PLATFORM_ADMIN_EMAILS`, outside the database, so no company can grant
-  it; anyone else gets a 404. It is the only exception to tenant scoping: `src/server/platform.ts`
-  is its guard and only `src/server/services/platform/**` reads across companies, taking the
+- **D45 — Ledgerly Admin, the one cross-company view.** `/admin` is the operator's own area,
+  with its own sign-in at `/admin/login` that lands straight on it, never on company onboarding,
+  so an administrator needs no company. Overview: customer companies (new in 7 and 30 days,
+  active in 30 days), users (verified, new, signed in within 30 days), sales invoices and
+  documents created in 30 days, FBR stage counts, sign-ups per month for 12 months and the newest
+  companies. Counts only: companies keep books in different currencies, so amounts are never
+  added across them. Companies (`/admin/companies`, formerly `/platform`, which redirects): each
+  company's FBR stage, what its profile still lacks, sandbox scenarios passed, invoices accepted,
+  waiting and refused, connection failures in 24 hours, its team and recent PRAL log; plus whether
+  the deployment-wide FBR variables are set. Users (`/admin/users`): every login, its sign-in
+  methods, companies and roles, joined and last active. Administrators are the verified
+  addresses in `PLATFORM_ADMIN_EMAILS`, outside the database, so no company can grant it; anyone
+  else gets a 404. `npm run admin:create` makes or repairs an administrator login: a verified
+  user with a password typed at a hidden prompt, stored only as Better Auth's hash, never in the
+  repository. This is the only exception to tenant scoping: `src/server/platform.ts` is its
+  guard and only `src/server/services/platform/**` reads across companies, taking the
   `PlatformAdmin` the guard returns. It is read-only (no server action), so it cannot change a
-  company's data or settings: companies keep running their own FBR setup. It never selects a
-  token, its ciphertext, or a stored request body beyond the scenario id read from it.
+  company's data or settings, and it never selects a token, its ciphertext, a password hash, a
+  session token, or a stored request body beyond the scenario id read from it.

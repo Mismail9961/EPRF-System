@@ -27,9 +27,13 @@ import { type SignInInput, signInSchema } from "@/lib/validations/auth";
 
 export function LoginForm({
   googleEnabled,
+  variant = "customer",
 }: {
   googleEnabled: boolean;
+  /** "admin" is the Ledgerly Admin sign-in (PLAN.md D45): lands on /admin, no Google, no signup. */
+  variant?: "customer" | "admin";
 }) {
+  const admin = variant === "admin";
   const router = useRouter();
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -55,7 +59,8 @@ export function LoginForm({
       return;
     }
 
-    router.push(safeNext(new URLSearchParams(window.location.search).get("next")));
+    const next = new URLSearchParams(window.location.search).get("next");
+    router.push(next ? safeNext(next) : admin ? "/admin" : "/home");
     router.refresh();
   }
 
@@ -64,9 +69,9 @@ export function LoginForm({
   return (
     <div className="space-y-6">
       <div className="space-y-1.5">
-        <h1 className="text-2xl font-semibold tracking-tight">Welcome back</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{admin ? "Ledgerly Admin" : "Welcome back"}</h1>
         <p className="text-muted-foreground text-sm">
-          Sign in to your Ledgerly account.
+          {admin ? "Sign in with your administrator account." : "Sign in to your Ledgerly account."}
         </p>
       </div>
 
@@ -151,7 +156,7 @@ export function LoginForm({
         </form>
       </Form>
 
-      {googleEnabled ? (
+      {googleEnabled && !admin ? (
         <>
           <div className="relative">
             <div className="absolute inset-0 flex items-center">
@@ -167,12 +172,14 @@ export function LoginForm({
         </>
       ) : null}
 
-      <p className="text-muted-foreground text-center text-sm">
-        New to Ledgerly?{" "}
-        <Link href="/signup" className="text-primary font-medium hover:underline">
-          Create an account
-        </Link>
-      </p>
+      {admin ? null : (
+        <p className="text-muted-foreground text-center text-sm">
+          New to Ledgerly?{" "}
+          <Link href="/signup" className="text-primary font-medium hover:underline">
+            Create an account
+          </Link>
+        </p>
+      )}
     </div>
   );
 }

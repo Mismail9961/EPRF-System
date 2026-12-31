@@ -25,10 +25,10 @@ export const getPlatformAdmin = cache(async (): Promise<PlatformAdmin | null> =>
   return { userId: session.user.id, email: session.user.email, name: session.user.name };
 });
 
-/** Signed out: to login. Signed in but not an operator: a plain 404, so the console's existence is not advertised. */
+/** Signed out: to the admin sign-in. Signed in but not an administrator: a plain 404. */
 export async function requirePlatformAdminPage(): Promise<PlatformAdmin> {
   const session = await getSession();
-  if (!session?.user) redirect("/login?expired=1");
+  if (!session?.user) redirect("/admin/login");
   const admin = await getPlatformAdmin();
   if (!admin) notFound();
   return admin;

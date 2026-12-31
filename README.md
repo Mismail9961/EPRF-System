@@ -69,7 +69,7 @@ What the server needs:
 | `FBR_OUTBOUND_IPS`, `FBR_HOSTING_COMPANY`, `FBR_HOSTING_COUNTRY` | The 1–3 fixed IPs FBR calls leave from, shown to each business to whitelist in IRIS. |
 | `FBR_RELAY_URL`, `FBR_RELAY_SECRET` | Optional. Send FBR calls through `relay/fbr-relay.mjs` instead of directly. |
 | `CRON_SECRET` | Vercel Cron sends it to `/api/cron/fbr`. |
-| `PLATFORM_ADMIN_EMAILS` | Operators who may open the platform console at `/platform` (see below). |
+| `PLATFORM_ADMIN_EMAILS` | Administrators who may open Ledgerly Admin at `/admin` (see below). |
 
 **Static IPs.** PRAL only answers whitelisted IPs, and Vercel functions call out from
 changing addresses. Either turn on Vercel Static IPs (Pro/Enterprise) and list them in
@@ -88,9 +88,34 @@ document's **Send now** button, from **Send waiting** in settings, and from the 
 `vercel.json` runs the cron once a day, which every Vercel plan allows; on Pro, set its
 schedule to every 10 minutes (`*/10 * * * *`) so offline invoices reach FBR well inside 24 hours.
 
-**Platform console.** Whoever runs the deployment can follow every company's FBR onboarding
-at `/platform` (also in the account menu): each company's stage, what its profile still
-lacks, sandbox scenarios passed, invoices waiting or refused, connection failures and its
-recent PRAL calls, plus a check of the variables above. Set `PLATFORM_ADMIN_EMAILS` to the
-operators' addresses (comma-separated, each must be verified). It is read-only and never
-shows a token. Everyone else gets a 404.
+## Ledgerly Admin
+
+Whoever runs the deployment signs in at **`/admin/login`** and lands on `/admin`, with no
+company needed:
+
+- **Overview:** customer companies, users, activity in the last 30 days, FBR stages,
+  sign-ups per month, newest companies.
+- **Companies:** each company's FBR onboarding: stage, missing profile details, sandbox
+  scenarios, invoices waiting or refused, connection failures, team, recent PRAL calls. It
+  also checks the deployment's FBR variables.
+- **Users:** every login, its companies and roles, and when it was last active.
+
+It is read-only and never shows a token or password. To set it up:
+
+1. Set `PLATFORM_ADMIN_EMAILS` to the administrators' addresses (comma-separated) and redeploy.
+2. Give each administrator a password. Pull the production environment (it brings
+   `DATABASE_URL` and `BETTER_AUTH_SECRET`), then run the command and type the password at
+   its hidden prompt:
+
+   ```bash
+   vercel env pull .env.local --environment=production
+   ```
+
+   ```bash
+   npm run admin:create
+   ```
+
+   It creates a verified account, or sets a new password on an existing one. An administrator
+   who already has a Ledgerly account with that address can skip this and sign in with it.
+
+Anyone not on the list gets a 404 at `/admin`.

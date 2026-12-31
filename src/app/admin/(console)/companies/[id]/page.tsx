@@ -30,7 +30,7 @@ export default async function PlatformCompanyPage({ params }: { params: Promise<
 
   return (
     <PageShell>
-      <Link href="/platform" className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm"><ArrowLeft className="size-4" aria-hidden="true" />All companies</Link>
+      <Link href="/admin/companies" className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm"><ArrowLeft className="size-4" aria-hidden="true" />All companies</Link>
       <PageHeader
         title={p.name}
         description={`${p.legalName && p.legalName !== p.name ? `${p.legalName} · ` : ""}${p.ntn ? `NTN ${p.ntn}` : "No NTN"}${p.strn ? ` · STRN ${p.strn}` : ""} · on Ledgerly since ${fmtDate(p.createdAt)}`}
