@@ -99,10 +99,12 @@ export const getTenant = cache(async (): Promise<TenantContext | null> => {
   const activeOrganizationId = session.session.activeOrganizationId ?? null;
 
   // Fall back to the user's first membership so a fresh session still lands
-  // somewhere sensible; the org switcher sets the active org properly.
-  const member = await findMember(
-    activeOrganizationId ? { userId: session.user.id, organizationId: activeOrganizationId } : { userId: session.user.id },
-  );
+  // somewhere sensible; the org switcher sets the active org properly. The
+  // same fallback covers an active company that has since been deleted or
+  // that the user was removed from.
+  const member =
+    (activeOrganizationId ? await findMember({ userId: session.user.id, organizationId: activeOrganizationId }) : null) ??
+    (await findMember({ userId: session.user.id }));
   return member ? toContext(member) : null;
 });
 
@@ -122,8 +124,19 @@ export async function requireTenantPage(): Promise<TenantContext> {
   if (!session?.user) redirect("/login?expired=1");
 
   const ctx = await getTenant();
-  if (!ctx) redirect("/onboarding");
+  if (!ctx) {
+    // The session cookie is cached for a few minutes; a login deleted from
+    // Ledgerly Admin in that time must not reach onboarding as a ghost.
+    if (!(await sessionStillValid())) redirect("/login?expired=1");
+    redirect("/onboarding");
+  }
   return ctx;
+}
+
+/** The session checked against the database, skipping the cookie cache. */
+export async function sessionStillValid(): Promise<boolean> {
+  const fresh = await auth.api.getSession({ headers: await headers(), query: { disableCookieCache: true } });
+  return Boolean(fresh?.user);
 }
 
 /** For pages a role may not open: sends them to an explanation, not an error. */

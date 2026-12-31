@@ -6,6 +6,7 @@ import { ArrowLeft } from "lucide-react";
 import { DetailList, Panel, Stat } from "@/components/common/display";
 import { StatusBadge } from "@/components/common/status-badge";
 import { EmptyState, PageHeader, PageShell } from "@/components/layout/page-header";
+import { DeleteCompanyButton } from "@/components/platform/delete-dialogs";
 import { STAGE_TONE, fmtDate } from "@/components/platform/shared";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DOC_TYPES } from "@/lib/documents/config";
@@ -15,6 +16,7 @@ import { ROLE_LABELS } from "@/lib/permissions";
 import { FBR_STAGE_LABELS } from "@/lib/platform";
 import { requirePlatformAdminPage } from "@/server/platform";
 import { companyDetail } from "@/server/services/platform/company";
+import { companyDeletionPreview } from "@/server/services/platform/delete";
 
 export const metadata: Metadata = { title: "Company" };
 
@@ -23,8 +25,8 @@ const envLabel = (e: string | null) => (e === "PRODUCTION" ? "Production" : e ==
 export default async function PlatformCompanyPage({ params }: { params: Promise<{ id: string }> }) {
   const admin = await requirePlatformAdminPage();
   const { id } = await params;
-  const d = await companyDetail(admin, id);
-  if (!d) notFound();
+  const [d, deletion] = await Promise.all([companyDetail(admin, id), companyDeletionPreview(admin, id)]);
+  if (!d || !deletion) notFound();
   const p = d.profile;
   const now = Date.now();
 
@@ -153,6 +155,15 @@ export default async function PlatformCompanyPage({ params }: { params: Promise<
             </Table>
           </div>
         )}
+      </Panel>
+
+      <Panel title="Delete company">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <p className="text-muted-foreground max-w-2xl text-sm">
+            Removes {p.name} and all of its books, settings and files from Ledgerly for good. Members who belong to no other company can be deleted with it. The deletion is recorded in the admin log.
+          </p>
+          <DeleteCompanyButton company={deletion} selfUserId={admin.userId} />
+        </div>
       </Panel>
     </PageShell>
   );

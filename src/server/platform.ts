@@ -4,6 +4,8 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 
+import { NotFoundError } from "@/lib/errors";
+
 import { ADMIN_COOKIE, adminPasswordProblem, verifyAdminSession } from "@/lib/admin-session";
 import { isPlatformAdmin, parsePlatformAdmins } from "@/lib/platform";
 import { getSession } from "@/server/tenant";
@@ -12,9 +14,11 @@ import { getSession } from "@/server/tenant";
  * The platform chokepoint (PLAN.md D45), the one deliberate exception to
  * tenant scoping. Only `src/server/services/platform/**` reads across
  * companies, and only from pages that called `requirePlatformAdminPage()`.
- * The console is read-only: its only server actions sign the administrator
- * in and out, so it cannot change a company's data, and it never selects an
- * FBR token or a request body.
+ * The console reads; its only writes are signing the administrator in and
+ * out and the two deletions of PLAN.md D48 (a whole company, or a login that
+ * belongs to no company), each confirmed by typing its name and recorded in
+ * PlatformAuditLog. It never edits a company's books or settings, and never
+ * selects an FBR token or a request body.
  *
  * An administrator is either signed in with the deployment's password
  * (PLATFORM_ADMIN_PASSWORD, no account needed) or with a verified Ledgerly
@@ -52,4 +56,11 @@ export async function requirePlatformAdminPage(): Promise<PlatformAdmin> {
   const session = await getSession();
   if (!session?.user) redirect("/admin/login");
   notFound();
+}
+
+/** For server actions: anyone but an administrator gets the same "not found" a page would give. */
+export async function requirePlatformAdmin(): Promise<PlatformAdmin> {
+  const admin = await getPlatformAdmin();
+  if (!admin) throw new NotFoundError("Page");
+  return admin;
 }

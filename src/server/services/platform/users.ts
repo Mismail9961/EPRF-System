@@ -3,7 +3,7 @@ import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { parseRole } from "@/lib/permissions";
-import { isPlatformAdmin } from "@/lib/platform";
+import { isPlatformAdmin, parsePlatformAdmins } from "@/lib/platform";
 import type { PlatformAdmin } from "@/server/platform";
 
 /** Everyone with a Ledgerly login (PLAN.md D45). Never selects a password hash, session token or OAuth token. */
@@ -37,6 +37,8 @@ export async function listUsers(_admin: PlatformAdmin, p: { q: string; page: num
       signIn: [...new Set(u.accounts.map((a) => (a.providerId === "credential" ? "Password" : a.providerId === "google" ? "Google" : a.providerId)))],
       companies: u.members.map((m) => ({ id: m.organization.id, name: m.organization.name, role: parseRole(m.role) })),
       admin: isPlatformAdmin(u),
+      /** On PLATFORM_ADMIN_EMAILS, verified or not: never offered for deletion. */
+      listedAdmin: parsePlatformAdmins(process.env.PLATFORM_ADMIN_EMAILS).has(u.email.trim().toLowerCase()),
     })),
   };
 }

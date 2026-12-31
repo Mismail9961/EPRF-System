@@ -333,3 +333,15 @@ export async function systemAccountIds<K extends SystemAccount>(
   }
   return result;
 }
+
+/**
+ * Removes a whole company's ledger, as part of deleting the company from
+ * Ledgerly Admin (PLAN.md D48) and nowhere else. It is not a void: the
+ * company itself is going, so there is nothing left to balance. Lives here
+ * because this module is the only writer of JournalLine.
+ */
+export async function purgeCompanyLedger(tx: Tx, organizationId: string): Promise<number> {
+  // Lines first: they hold the accounts. The entries go with the company itself.
+  const lines = await tx.journalLine.deleteMany({ where: { organizationId } });
+  return lines.count;
+}
