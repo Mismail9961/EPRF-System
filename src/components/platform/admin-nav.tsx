@@ -8,6 +8,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { adminSignOut } from "@/server/actions/admin";
 
 const ITEMS = [
   { href: "/admin", label: "Overview", exact: true },
@@ -49,12 +50,14 @@ export function AdminSignOut() {
       disabled={pending}
       onClick={() =>
         startTransition(async () => {
-          const { authClient } = await import("@/lib/auth-client");
-          const { error } = await authClient.signOut();
-          if (error) {
-            toast.error(error.message ?? "Could not sign you out.");
+          // Ends both kinds of administrator sign-in: the password cookie and any account session.
+          const result = await adminSignOut();
+          if (!result.ok) {
+            toast.error(result.error);
             return;
           }
+          const { authClient } = await import("@/lib/auth-client");
+          await authClient.signOut();
           router.push("/admin/login");
           router.refresh();
         })

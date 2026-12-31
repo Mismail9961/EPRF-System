@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 
 import { LoginForm } from "@/components/auth/login-form";
 import { Logo } from "@/components/brand/logo";
+import { AdminPasswordForm } from "@/components/platform/admin-password-form";
+import { adminPasswordProblem } from "@/lib/admin-session";
 import { getPlatformAdmin } from "@/server/platform";
 import { getSession } from "@/server/tenant";
 
@@ -12,6 +14,8 @@ export const metadata: Metadata = { title: "Ledgerly Admin sign in", robots: { i
 export default async function AdminLoginPage() {
   if (await getPlatformAdmin()) redirect("/admin");
   const session = await getSession();
+  // With PLATFORM_ADMIN_PASSWORD set, the administrator needs no account; without it, a verified account.
+  const passwordSignIn = adminPasswordProblem(process.env) === null;
   return (
     <div className="flex min-h-svh flex-col items-center justify-center px-5 py-12">
       <div className="w-full max-w-sm space-y-8">
@@ -21,7 +25,7 @@ export default async function AdminLoginPage() {
             You are signed in as {session.user.email}, which is not an administrator account. Sign in below with the administrator&apos;s email instead.
           </p>
         ) : null}
-        <LoginForm googleEnabled={false} variant="admin" />
+        {passwordSignIn ? <AdminPasswordForm /> : <LoginForm googleEnabled={false} variant="admin" />}
       </div>
     </div>
   );

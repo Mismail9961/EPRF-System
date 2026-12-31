@@ -628,10 +628,15 @@ Where the spec was silent, Ledgerly follows QuickBooks / Zoho Books / Xero conve
   the deployment-wide FBR variables are set. Users (`/admin/users`): every login, its sign-in
   methods, companies and roles, joined and last active. Administrators are the verified
   addresses in `PLATFORM_ADMIN_EMAILS`, outside the database, so no company can grant it; anyone
-  else gets a 404. `npm run admin:create` makes or repairs an administrator login: a verified
-  user with a password typed at a hidden prompt, stored only as Better Auth's hash, never in the
+  else gets a 404. Two ways in: with `PLATFORM_ADMIN_PASSWORD` set (12+ characters), the
+  administrator signs in with a listed address and that password and needs no account; the
+  server sets an HttpOnly cookie holding a 12-hour token signed with a key derived from
+  `BETTER_AUTH_SECRET` and the password, so changing the password signs every administrator out.
+  A refusal pauses a second and never says which half was wrong. Without it, a verified Ledgerly
+  account with a listed address; `npm run admin:create` makes or repairs one, with the password
+  typed at a hidden prompt and stored only as Better Auth's hash. No password is ever in the
   repository. This is the only exception to tenant scoping: `src/server/platform.ts` is its
   guard and only `src/server/services/platform/**` reads across companies, taking the
-  `PlatformAdmin` the guard returns. It is read-only (no server action), so it cannot change a
-  company's data or settings, and it never selects a token, its ciphertext, a password hash, a
+  `PlatformAdmin` the guard returns. It is read-only (its only server actions sign the administrator in and out), so it cannot
+  change a company's data or settings, and it never selects a token, its ciphertext, a password hash, a
   session token, or a stored request body beyond the scenario id read from it.

@@ -69,7 +69,7 @@ What the server needs:
 | `FBR_OUTBOUND_IPS`, `FBR_HOSTING_COMPANY`, `FBR_HOSTING_COUNTRY` | The 1–3 fixed IPs FBR calls leave from, shown to each business to whitelist in IRIS. |
 | `FBR_RELAY_URL`, `FBR_RELAY_SECRET` | Optional. Send FBR calls through `relay/fbr-relay.mjs` instead of directly. |
 | `CRON_SECRET` | Vercel Cron sends it to `/api/cron/fbr`. |
-| `PLATFORM_ADMIN_EMAILS` | Administrators who may open Ledgerly Admin at `/admin` (see below). |
+| `PLATFORM_ADMIN_EMAILS`, `PLATFORM_ADMIN_PASSWORD` | Who may open Ledgerly Admin at `/admin`, and the optional password that lets them in without an account (see below). |
 
 **Static IPs.** PRAL only answers whitelisted IPs, and Vercel functions call out from
 changing addresses. Either turn on Vercel Static IPs (Pro/Enterprise) and list them in
@@ -100,22 +100,24 @@ company needed:
   also checks the deployment's FBR variables.
 - **Users:** every login, its companies and roles, and when it was last active.
 
-It is read-only and never shows a token or password. To set it up:
+It is read-only and never shows a token or password. To set it up, in Vercel → Settings →
+Environment Variables (Production), then redeploy:
 
-1. Set `PLATFORM_ADMIN_EMAILS` to the administrators' addresses (comma-separated) and redeploy.
-2. Give each administrator a password. Pull the production environment (it brings
-   `DATABASE_URL` and `BETTER_AUTH_SECRET`), then run the command and type the password at
-   its hidden prompt:
+1. `PLATFORM_ADMIN_EMAILS`: the administrators' addresses, comma-separated.
+2. Either way of signing in:
+   - **No account (simplest):** set `PLATFORM_ADMIN_PASSWORD`, at least 12 characters, marked
+     Sensitive. `/admin/login` then asks for an address from step 1 and this password, and
+     keeps you signed in for 12 hours. Changing the password signs every administrator out.
+   - **A Ledgerly account:** leave `PLATFORM_ADMIN_PASSWORD` unset and sign in with a verified
+     account whose address is in step 1. To create one, or reset its password, pull the
+     production environment and type the password at the command's hidden prompt:
 
-   ```bash
-   vercel env pull .env.local --environment=production
-   ```
+     ```bash
+     vercel env pull .env.local --environment=production
+     ```
 
-   ```bash
-   npm run admin:create
-   ```
-
-   It creates a verified account, or sets a new password on an existing one. An administrator
-   who already has a Ledgerly account with that address can skip this and sign in with it.
+     ```bash
+     npm run admin:create
+     ```
 
 Anyone not on the list gets a 404 at `/admin`.
