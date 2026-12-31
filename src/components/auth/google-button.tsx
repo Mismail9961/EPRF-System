@@ -1,20 +1,43 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { safeNext } from "@/lib/next-path";
 
+/** What Better Auth puts in ?error= when Google sign-in fails, in words a person can act on. */
+const GOOGLE_ERRORS: Record<string, string> = {
+  access_denied: "Google sign-in was cancelled.",
+  account_not_linked: "That email already has a Ledgerly account whose address is not confirmed yet. Sign in with your password and confirm your email, then Google will work too.",
+  email_not_found: "Google did not share an email address, so Ledgerly cannot sign you in with it.",
+  state_mismatch: "The Google sign-in took too long or was opened in another tab. Please try again.",
+};
+
 export function GoogleButton() {
   const [loading, setLoading] = useState(false);
 
+  // Coming back from a failed Google sign-in: say why, once, then tidy the address bar.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const code = url.searchParams.get("error");
+    if (!code) return;
+    toast.error(GOOGLE_ERRORS[code.toLowerCase()] ?? "Could not sign in with Google. Please try again, or use your email and password.");
+    url.searchParams.delete("error");
+    url.searchParams.delete("error_description");
+    window.history.replaceState(null, "", url.pathname + url.search);
+  }, []);
+
   async function handleClick() {
     setLoading(true);
+    const next = new URLSearchParams(window.location.search).get("next");
     const { error } = await authClient.signIn.social({
       provider: "google",
-      callbackURL: safeNext(new URLSearchParams(window.location.search).get("next")),
+      callbackURL: safeNext(next),
+      // A first Google sign-in has no company yet: straight to naming it.
+      newUserCallbackURL: next ? safeNext(next) : "/onboarding",
+      errorCallbackURL: window.location.pathname,
     });
     if (error) {
       setLoading(false);

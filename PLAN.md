@@ -640,3 +640,13 @@ Where the spec was silent, Ledgerly follows QuickBooks / Zoho Books / Xero conve
   `PlatformAdmin` the guard returns. It is read-only (its only server actions sign the administrator in and out), so it cannot
   change a company's data or settings, and it never selects a token, its ciphertext, a password hash, a
   session token, or a stored request body beyond the scenario id read from it.
+- **D46 — Whole-app inspection and hardening.** `tests/e2e/every-page.spec.ts` opens every
+  linked page of a seeded company and fails on 404/5xx, the error screen, browser exceptions
+  or console errors. Every response carries `X-Frame-Options: DENY` and
+  `frame-ancestors 'none'` (no clickjacking), `nosniff`, a strict referrer policy and a
+  permissions policy with camera, microphone and location off. The global search Zod-parses
+  its term (at most 100 characters). Google sign-in sends a first-time user to onboarding and
+  a failure back to the page it started from, with the reason as a toast read from a fixed
+  list (never the raw query). Account linking keeps Better Auth's default: a Google identity
+  joins an existing account only when that account's email is confirmed.
+

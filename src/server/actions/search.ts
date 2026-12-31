@@ -1,5 +1,7 @@
 "use server";
 
+import { z } from "zod";
+
 import { db } from "@/lib/db";
 import { type ActionResult, actionError } from "@/lib/errors";
 import { can } from "@/lib/permissions";
@@ -40,8 +42,11 @@ export async function globalSearch(
   query: string,
 ): Promise<ActionResult<SearchHit[]>> {
   try {
+    // Rule 6: parse first. A search term is a short string; anything else is refused.
+    const parsed = z.string().max(100).safeParse(query);
+    if (!parsed.success) return { ok: true, data: [] };
     const ctx = await requireTenant();
-    const term = query.trim();
+    const term = parsed.data.trim();
     if (term.length < 2) return { ok: true, data: [] };
 
     const where = scope(ctx);

@@ -45,6 +45,10 @@ npx playwright install chromium
 npm run build && npm run e2e
 ```
 
+`tests/e2e/every-page.spec.ts` seeds a company with six months of trading, signs in as its
+owner and opens every page the app links to (two of each kind of detail page, about 160 in
+all). It fails on a 404 or 5xx, the error screen, a browser exception or a console error.
+
 ## Deploy
 
 Production builds on Vercel apply pending Prisma migrations before building (PLAN.md D44);
@@ -53,6 +57,23 @@ never migrate.
 
 Vercel with a Neon database. Set the variables in `.env.example` on the project, for
 Production and Preview. Give Preview its own Neon branch so previews never touch live data.
+
+## Sign in with Google
+
+"Continue with Google" appears on the sign-in and sign-up pages once both variables are set.
+A first Google sign-in goes straight to naming the company; someone who already has a
+password account with a confirmed email is linked to it automatically.
+
+1. In Google Cloud Console → APIs & Services → Credentials, create an **OAuth client ID**
+   of type **Web application**.
+2. **Authorised JavaScript origins:** your site, e.g. `https://ledgerly-smoky-eight.vercel.app`.
+3. **Authorised redirect URIs:** the same site followed by `/api/auth/callback/google`, e.g.
+   `https://ledgerly-smoky-eight.vercel.app/api/auth/callback/google`. Add
+   `http://localhost:3000/api/auth/callback/google` too for local work.
+4. On the OAuth consent screen, publish the app (or add test users while it is in testing).
+5. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in Vercel (Production), check that
+   `BETTER_AUTH_URL` and `NEXT_PUBLIC_APP_URL` are that same site, and redeploy: the sign-in
+   pages are built once, so the button appears only in a deployment made after the variables.
 
 ## FBR Digital Invoicing
 
