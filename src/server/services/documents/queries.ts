@@ -3,6 +3,7 @@ import "server-only";
 import type { DocumentStatus, DocumentType, Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { type DocTypeConfig, configFor, isMeasure } from "@/lib/documents/config";
+import { carriedTaxRateId } from "@/lib/documents/convert";
 import { NotFoundError } from "@/lib/errors";
 import { FBR_PROVINCES } from "@/lib/fbr/constants";
 import { type ListParams, dateRange, paginate } from "@/lib/list-params";
@@ -174,6 +175,7 @@ export async function conversionSource(ctx: TenantContext, target: DocTypeConfig
   });
   if (!src) throw new NotFoundError("Source document");
   const mode = configFor(src.type).targets[target.type as DocumentType];
+  const srcCarriesTax = configFor(src.type).tax;
   if (!mode) return null;
   const lines =
     mode === "header"
@@ -198,7 +200,7 @@ export async function conversionSource(ctx: TenantContext, target: DocTypeConfig
               rate: priceFrom ? D(priceFrom.rate).toString() : itemPrice ? D(itemPrice).toString() : "",
               discountType: priceFrom?.discountType ?? ("PERCENT" as const),
               discountValue: priceFrom && !D(priceFrom.discountValue).isZero() ? D(priceFrom.discountValue).toString() : "",
-              taxRateId: (priceFrom ? priceFrom.taxRateId : itemTax) ?? "",
+              taxRateId: carriedTaxRateId({ sourceCarriesTax: srcCarriesTax, source: l, upstream, itemTax }),
               hsCode: l.hsCode ?? "",
               fbrUom: l.fbrUom ?? "",
               fbrSaleType: l.fbrSaleType ?? "",
