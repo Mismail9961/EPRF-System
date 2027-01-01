@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { fbrSettingsSchema, fbrTokenSchema } from "@/lib/validations/fbr";
 import { EMPTY_ADDRESS, type PartyInput, partySchema } from "@/lib/validations/parties";
 import { companyProfileSchema } from "@/lib/validations/settings";
-import { storedTaxId, taxIdProblem } from "@/lib/validations/tax-ids";
+import { fbrTaxId, storedTaxId, taxIdProblem } from "@/lib/validations/tax-ids";
 
 const paths = (r: { success: boolean; error?: { issues: { path: PropertyKey[] }[] } }) => (r.success ? [] : r.error!.issues.map((i) => i.path.join(".")));
 
@@ -15,8 +15,25 @@ describe("Tax ids", () => {
     expect(taxIdProblem("NTN_OR_CNIC", "")).toBeNull();
   });
 
-  it("refuses the old check-digit form, letters, wrong lengths and sample numbers", () => {
-    expect(taxIdProblem("NTN_OR_CNIC", "5154454-1")).toMatch(/check digit/);
+  it("accepts the NTN as FBR's certificate writes it, with the check digit after the dash", () => {
+    expect(taxIdProblem("NTN_OR_CNIC", "5154454-1")).toBeNull();
+    expect(taxIdProblem("NTN", "5154454-1")).toBeNull();
+    expect(taxIdProblem("NTN_OR_CNIC", " 5154454 - 1 ")).toBeNull();
+    // Eight digits with no dash is ambiguous, so it is still refused.
+    expect(taxIdProblem("NTN_OR_CNIC", "51544541")).toMatch(/7-digit/);
+  });
+
+  it("keeps the check digit for display but sends FBR the 7-digit NTN", () => {
+    expect(storedTaxId("5154454-1")).toBe("5154454-1");
+    expect(storedTaxId(" 5154454 - 1 ")).toBe("5154454-1");
+    expect(storedTaxId("5154454")).toBe("5154454");
+    expect(storedTaxId("42101-1234567-1")).toBe("4210112345671");
+    expect(fbrTaxId("5154454-1")).toBe("5154454");
+    expect(fbrTaxId("5154454")).toBe("5154454");
+    expect(fbrTaxId("42101-1234567-1")).toBe("4210112345671");
+  });
+
+  it("refuses letters, wrong lengths and sample numbers", () => {
     expect(taxIdProblem("NTN_OR_CNIC", "A154454")).toMatch(/digits only/);
     expect(taxIdProblem("NTN_OR_CNIC", "5154.454")).toMatch(/digits only/);
     expect(taxIdProblem("NTN_OR_CNIC", "515445")).toMatch(/7-digit/);
@@ -44,7 +61,8 @@ describe("Company profile", () => {
     expect(paths(company("5154454", "1700376543219"))).toEqual([]);
     expect(paths(company("", "1700376543219"))).toEqual(["ntn"]);
     expect(paths(company("5154454", "7654329"))).toEqual(["strn"]);
-    expect(paths(company("5154454-1", ""))).toEqual(["ntn"]);
+    expect(paths(company("5154454-1", ""))).toEqual([]);
+    expect(paths(company("5154454-1", "5154454"))).toEqual([]);
   });
 });
 

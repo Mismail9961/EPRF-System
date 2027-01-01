@@ -11,7 +11,7 @@ import {
   positiveMoney,
   requiredText,
 } from "./common";
-import { ntnOrCnicField, strnField, taxIdDigits } from "./tax-ids";
+import { fbrTaxId, ntnOrCnicField, strnField, taxIdDigits } from "./tax-ids";
 
 export const companyProfileSchema = z.object({
   name: requiredText("Company name", 120),
@@ -30,7 +30,7 @@ export const companyProfileSchema = z.object({
   logo: optionalText("Logo", 500),
 }).superRefine((v, ctx) => {
   if (v.strn && !v.ntn) ctx.addIssue({ code: "custom", message: "A sales-tax registered company has an NTN too. Enter it.", path: ["ntn"] });
-  const ntn = taxIdDigits(v.ntn);
+  const ntn = fbrTaxId(v.ntn);
   const strn = taxIdDigits(v.strn);
   if (strn.length === 7 && ntn && strn !== ntn) ctx.addIssue({ code: "custom", message: "A 7-digit STRN is the NTN itself, and this one does not match the NTN.", path: ["strn"] });
 });

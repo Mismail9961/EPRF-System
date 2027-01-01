@@ -6,6 +6,7 @@ import { normaliseNtnCnic } from "@/lib/fbr/payload";
 import { nullable } from "@/lib/validations/common";
 import type { TypedPartyInput } from "@/lib/validations/documents";
 import { EMPTY_ADDRESS, readAddress } from "@/lib/validations/parties";
+import { storedTaxId } from "@/lib/validations/tax-ids";
 import { recordAudit } from "@/server/audit";
 import { canonicalFbrProvince } from "@/server/services/fbr/province";
 import { nextNumber } from "@/server/services/numbering";
@@ -29,7 +30,13 @@ export async function resolveTypedCustomer(tx: Tx, ctx: TenantContext, input: Ty
   const where = { ...scope(ctx), type: { in: [...CUSTOMER_TYPES] } };
 
   const existing =
-    (ntn ? await tx.party.findFirst({ where: { ...where, ntn: { in: [...new Set([input.ntn.trim(), ntn])] } }, orderBy: { createdAt: "asc" } }) : null) ??
+    // Saved NTNs may carry the check digit ("5154454-1") or not ("5154454"): match either.
+    (ntn
+      ? await tx.party.findFirst({
+          where: { ...where, OR: [{ ntn: { in: [...new Set([input.ntn.trim(), ntn, storedTaxId(input.ntn) ?? ntn])] } }, ...(ntn.length === 7 ? [{ ntn: { startsWith: `${ntn}-` } }] : [])] },
+          orderBy: { createdAt: "asc" },
+        })
+      : null) ??
     (await tx.party.findFirst({ where: { ...where, name: { equals: name, mode: "insensitive" } }, orderBy: { createdAt: "asc" } }));
 
   const province = await canonicalFbrProvince(ctx, input.fbrProvince, "typedParty.fbrProvince", tx);
@@ -42,7 +49,7 @@ export async function resolveTypedCustomer(tx: Tx, ctx: TenantContext, input: Ty
     }
     const address = readAddress(existing.billingAddress);
     const fill: Prisma.PartyUpdateInput = {
-      ...(!existing.ntn && ntn ? { ntn } : {}),
+      ...(!existing.ntn && ntn ? { ntn: storedTaxId(input.ntn) } : {}),
       ...(!existing.phone && input.phone ? { phone: input.phone.trim() } : {}),
       ...(!existing.fbrProvince && province ? { fbrProvince: province } : {}),
       ...(!existing.fbrRegistrationType && input.fbrRegistrationType ? { fbrRegistrationType: input.fbrRegistrationType } : {}),
@@ -61,7 +68,7 @@ export async function resolveTypedCustomer(tx: Tx, ctx: TenantContext, input: Ty
       type: "CUSTOMER",
       code: await nextNumber(tx, ctx.organizationId, "CUSTOMER", new Date()),
       name,
-      ntn: ntn || null,
+      ntn: storedTaxId(input.ntn),
       phone: nullable(input.phone),
       billingAddress: typedAddress,
       shippingAddress: typedAddress,

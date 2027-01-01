@@ -27,7 +27,8 @@ describe("Invoice with a typed customer", () => {
     const typed = (ntn: string) => invoice({ partyMode: "TYPED", typedParty: { ...EMPTY_TYPED_PARTY, name: "Buyer", ntn } });
     expect(errorPaths(typed("5154454"))).toEqual([]);
     expect(errorPaths(typed("42101-1234567-1"))).toEqual([]);
-    expect(errorPaths(typed("5154454-1"))).toEqual(["typedParty.ntn"]);
+    expect(errorPaths(typed("5154454-1"))).toEqual([]);
+    expect(errorPaths(typed("51544541"))).toEqual(["typedParty.ntn"]);
   });
 
   it("needs an NTN for a registered buyer", () => {
