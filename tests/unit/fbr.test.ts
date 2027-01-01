@@ -137,6 +137,8 @@ describe("FBR payload", () => {
     expect(fbrRateLabel("0", "Goods at zero-rate")).toBe("0%");
     expect(fbrRateLabel("17.5000", "Goods at Reduced Rate")).toBe("17.5%");
     expect(normaliseNtnCnic(" 42101-1234567-1 ")).toBe("4210112345671");
+    // FBR's API takes the 7-digit NTN: the check digit after the dash is dropped.
+    expect(normaliseNtnCnic("5154454-1")).toBe("5154454");
   });
 });
 

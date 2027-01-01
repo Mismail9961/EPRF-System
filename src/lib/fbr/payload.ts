@@ -1,4 +1,5 @@
 import { D, type Numericish } from "@/lib/money";
+import { fbrTaxId } from "@/lib/validations/tax-ids";
 
 import { FBR_DEFAULT_SALE_TYPE, FBR_INVOICE_TYPES, type FbrDocumentType, type FbrEnvironmentName } from "./constants";
 
@@ -110,9 +111,9 @@ export interface FbrInvoicePayload {
   items: FbrItemPayload[];
 }
 
-/** NTN (7 digits) or CNIC (13 digits), with dashes and spaces taken out. */
+/** NTN (7 digits) or CNIC (13 digits) as FBR takes it: dashes and spaces out, an NTN's check digit dropped. */
 export function normaliseNtnCnic(value: string | null | undefined): string {
-  return (value ?? "").replace(/[\s-]/g, "");
+  return fbrTaxId(value);
 }
 
 export const isNtnOrCnic = (value: string) => /^(\d{7}|\d{13})$/.test(value);

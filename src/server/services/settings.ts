@@ -13,7 +13,7 @@ import type {
   PreferencesInput,
 } from "@/lib/validations/settings";
 import { decimalString, nullable, parseDate } from "@/lib/validations/common";
-import { storedTaxId, taxIdDigits } from "@/lib/validations/tax-ids";
+import { fbrTaxId, storedTaxId } from "@/lib/validations/tax-ids";
 import { recordAudit } from "@/server/audit";
 import { type TenantContext, scope } from "@/server/tenant";
 
@@ -31,7 +31,8 @@ export async function getOrganization(ctx: TenantContext) {
  * company is not registered with. Switch FBR off first to correct them.
  */
 async function assertSellerDetailsEditable(tx: Prisma.TransactionClient, ctx: TenantContext, before: { ntn: string | null; addressLine1: string | null; fbrEnabled: boolean }, input: CompanyProfileInput) {
-  const ntnChanged = taxIdDigits(before.ntn) !== taxIdDigits(input.ntn);
+  // Adding or removing the check digit is the same NTN to FBR, so it is not a change.
+  const ntnChanged = fbrTaxId(before.ntn) !== fbrTaxId(input.ntn);
   const fieldErrors: Record<string, string[]> = {};
   if (ntnChanged) {
     if (before.fbrEnabled) fieldErrors.ntn = ["FBR Digital Invoicing is on. Switch it off in Settings → FBR Digital Invoicing before changing the NTN."];
@@ -68,7 +69,7 @@ export async function updateCompanyProfile(ctx: TenantContext, input: CompanyPro
       },
       omit: { fbrSandboxToken: true, fbrProductionToken: true },
     });
-    const ntnNote = taxIdDigits(before.ntn) !== taxIdDigits(after.ntn) ? `; NTN changed from ${before.ntn ?? "none"} to ${after.ntn ?? "none"}` : "";
+    const ntnNote = fbrTaxId(before.ntn) !== fbrTaxId(after.ntn) ? `; NTN changed from ${before.ntn ?? "none"} to ${after.ntn ?? "none"}` : "";
     await recordAudit(ctx, { action: "UPDATE", entity: "Organization", entityId: ctx.organizationId, before, after, summary: `Updated company profile${ntnNote}` }, tx);
     return { id: after.id };
   });
